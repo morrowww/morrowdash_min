@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WEATHER</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --border: #0b2f35;
+      --cyan: #00eef5;
+      --cyan-soft: #91f8ff;
+      --cyan-dim: #006c82;
+      --amber: #ffb84d;
+      --white: #f5f7f8;
+      --muted: #8c969c;
+      --muted-dim: #5d6a70;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--white);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", sans-serif;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+    html {
+      transition: filter 0.28s ease;
+    }
+    html.calm-mono {
+      filter: grayscale(100%) brightness(0.58) contrast(0.95);
+    }
+
+    .frame {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 16px 18px 13px 18px;
+      overflow: hidden;
+    }
+
+    /* Corner HUD ticks matching Calendar & Battery suite */
+    .corner {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      pointer-events: none;
+      z-index: 11;
+    }
+    .corner.tl { top: -1px; left: -1px; border-top: 1px solid var(--cyan-dim); border-left: 1px solid var(--cyan-dim); }
+    .corner.tr { top: -1px; right: -1px; border-top: 1px solid var(--cyan-dim); border-right: 1px solid var(--cyan-dim); }
+    .corner.bl { bottom: -1px; left: -1px; border-bottom: 1px solid var(--cyan-dim); border-left: 1px solid var(--cyan-dim); }
+    .corner.br { bottom: -1px; right: -1px; border-bottom: 1px solid var(--cyan-dim); border-right: 1px solid var(--cyan-dim); }
+
+    /* Minimal Top Header matching CalendarWidget */
+    .header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      flex-shrink: 0;
+      margin-bottom: 14px;
+      gap: 10px;
+    }
+
+    .hero-block {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .loc-btn {
+      background: transparent;
+      border: none;
+      padding: 0;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      text-align: left;
+      max-width: 245px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: color 0.15s ease;
+    }
+    .loc-btn:hover {
+      color: var(--cyan);
+    }
+
+    .hero-main {
+      margin-top: 4px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .hero-temp {
+      font-size: 40px;
+      font-weight: 500;
+      line-height: 1;
+      letter-spacing: -0.03em;
+      color: var(--white);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hero-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .hero-cond-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .hero-icon svg {
+      width: 18px;
+      height: 18px;
+      display: block;
+    }
+    .hero-cond {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: #d6e4e8;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .hero-hilo {
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .hero-hilo .hi { color: var(--amber); font-weight: 500; }
+    .hero-hilo .lo { color: var(--cyan-soft); font-weight: 500; }
+    .hero-hilo .pop { color: var(--muted); margin-left: 6px; }
+
+    .circle-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      border: 1px solid #262c30;
+      background: #0b0e10;
+      color: #d6dde0;
+      transition: background 0.15s, border-color 0.15s;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .circle-btn:hover {
+      background: #161c20;
+      border-color: #3d4950;
+    }
+    .circle-btn svg {
+      width: 15px;
+      height: 15px;
+      display: block;
+    }
+    .circle-btn.spinning svg {
+      animation: spin 0.6s linear;
+    }
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    /* Inline Location Picker Overlay (matches Calendar detail sheet style) */
+    .loc-picker {
+      display: none;
+      position: absolute;
+      top: 44px;
+      left: 14px;
+      right: 14px;
+      background: #070b0d;
+      border: 1px solid #1b363d;
+      border-radius: 11px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.96);
+      padding: 10px;
+      z-index: 60;
+    }
+    .loc-picker.open { display: block; }
+    .loc-input-row {
+      display: flex;
+      gap: 6px;
+    }
+    .loc-input {
+      flex: 1 1 auto;
+      background: #000000;
+      border: 1px solid #1b343b;
+      border-radius: 6px;
+      color: var(--white);
+      font-family: inherit;
+      font-size: 12.5px;
+      padding: 6px 9px;
+      outline: none;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+    .loc-input:focus {
+      border-color: var(--cyan-dim);
+    }
+    .loc-close {
+      background: #11171a;
+      border: 1px solid #223036;
+      border-radius: 6px;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 11px;
+      padding: 0 9px;
+      cursor: pointer;
+    }
+    .loc-close:hover { color: var(--white); border-color: var(--cyan-dim); }
+    .loc-results {
+      margin-top: 7px;
+      max-height: 155px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .loc-item {
+      background: #0b1114;
+      border: 1px solid #14242a;
+      border-radius: 6px;
+      color: var(--white);
+      font-family: inherit;
+      font-size: 12px;
+      text-align: left;
+      padding: 6px 9px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .loc-item:hover {
+      border-color: var(--cyan-dim);
+      background: #101b20;
+    }
+    .loc-item-sub {
+      color: var(--muted);
+      font-size: 10.5px;
+      flex-shrink: 0;
+    }
+    .loc-hint {
+      font-size: 11px;
+      color: var(--muted-dim);
+      padding: 4px 2px 1px;
+    }
+
+    /* Minimal Borderless 7-Day Forecast */
+    .forecast-wrap {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .col-head {
+      display: grid;
+      grid-template-columns: 62px 1fr 1fr 1fr;
+      align-items: center;
+      padding: 0 2px 6px 2px;
+      font-family: "SF Mono", Menlo, Monaco, ui-monospace, monospace;
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: 0.07em;
+      color: var(--muted-dim);
+      border-bottom: 1px solid #0e1e24;
+      flex-shrink: 0;
+    }
+    .col-head span:not(:first-child) {
+      text-align: center;
+    }
+    .scroll-hint {
+      color: var(--cyan-dim);
+      margin-left: 3px;
+    }
+
+    .days-list {
+      flex: 0 0 auto;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 4px 2px 0 0;
+      min-height: 0;
+      scroll-snap-type: y mandatory;
+      scrollbar-width: thin;
+      scrollbar-color: #1c2c30 transparent;
+    }
+    .days-list::-webkit-scrollbar { width: 3px; }
+    .days-list::-webkit-scrollbar-track { background: transparent; }
+    .days-list::-webkit-scrollbar-thumb { background: #1c2c30; border-radius: 3px; }
+
+    .day-row {
+      display: grid;
+      grid-template-columns: 62px 1fr 1fr 1fr;
+      align-items: center;
+      padding: 0 2px;
+      flex-shrink: 0;
+      height: 40px;
+      border-radius: 8px;
+      scroll-snap-align: start;
+      transition: background 0.14s ease;
+    }
+    .day-row:hover {
+      background: rgba(255, 255, 255, 0.035);
+    }
+
+    .day-label {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.18;
+    }
+    .day-name {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--white);
+      letter-spacing: 0.02em;
+    }
+    .day-row.today .day-name {
+      color: var(--cyan);
+    }
+    .day-date {
+      font-size: 10px;
+      color: var(--muted-dim);
+      margin-top: 1px;
+    }
+
+    .slot {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .slot svg {
+      width: 17px;
+      height: 17px;
+      flex-shrink: 0;
+    }
+    .slot-temp {
+      font-size: 14px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      color: #d6e4e8;
+      min-width: 28px;
+      text-align: right;
+    }
+    .day-row.today .slot-temp {
+      color: var(--white);
+    }
+
+    /* Whisper-Quiet Single-Line Footer */
+    .footer {
+      flex-shrink: 0;
+      margin-top: auto;
+      padding-top: 9px;
+      border-top: 1px solid #0e1e24;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: "SF Mono", Menlo, Monaco, ui-monospace, monospace;
+      font-size: 10px;
+      color: var(--muted-dim);
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .footer-right {
+      color: var(--muted);
+    }
+
+    .empty-state {
+      padding: 26px 8px;
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--muted-dim);
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <div class="corner tl"></div>
+    <div class="corner tr"></div>
+    <div class="corner bl"></div>
+    <div class="corner br"></div>
+
+    <!-- Minimal Header matching CalendarWidget -->
+    <div class="header">
+      <div class="hero-block">
+        <button class="loc-btn" id="loc-btn" title="Click to change city (no GPS)">
+          <span id="loc-label">NEW YORK, NY</span>
+        </button>
+        <div class="hero-main">
+          <div class="hero-temp" id="hero-temp">--°</div>
+          <div class="hero-meta">
+            <div class="hero-cond-row">
+              <span class="hero-icon" id="hero-icon"></span>
+              <span class="hero-cond" id="hero-cond">Loading...</span>
+            </div>
+            <div class="hero-hilo" id="hero-hilo">H:--° L:--°</div>
+          </div>
+        </div>
+      </div>
+
+      <button class="circle-btn" id="refresh-btn" title="Refresh weather">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+          <path d="M3 3v5h5"/>
+          <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+          <path d="M21 21v-5h-5"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Inline Location Search Drawer -->
+    <div class="loc-picker" id="loc-picker">
+      <div class="loc-input-row">
+        <input class="loc-input" id="loc-input" type="text" placeholder="Search city (e.g. New York, London)..." autocomplete="off" spellcheck="false" />
+        <button class="loc-close" id="loc-close" title="Close">✕</button>
+      </div>
+      <div class="loc-results" id="loc-results">
+        <div class="loc-hint">Type any city name — GPS disabled.</div>
+      </div>
+    </div>
+
+    <!-- Minimal 7-Day Morning / Afternoon / Evening Forecast -->
+    <div class="forecast-wrap" id="forecast-wrap">
+      <div class="col-head" id="col-head">
+        <span>FORECAST<span class="scroll-hint" id="scroll-hint"></span></span>
+        <span>MORN</span>
+        <span>AFTN</span>
+        <span>EVEN</span>
+      </div>
+      <div class="days-list" id="days-list">
+        <div class="empty-state">Loading forecast...</div>
+      </div>
+    </div>
+
+    <!-- Quiet Single-Line Summary -->
+    <div class="footer">
+      <span id="footer-left">Feels — · — km/h</span>
+      <span class="footer-right" id="footer-right">Humid — · UV —</span>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      function post(type, payload) {
+        try {
+          if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.weather) {
+            window.webkit.messageHandlers.weather.postMessage(Object.assign({ type: type }, payload || {}));
+          }
+        } catch (e) {}
+      }
+
+      function decodeBase64Utf8(b64) {
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return new TextDecoder('utf-8').decode(bytes);
+      }
+
+      function esc(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function fmtC(tempC) {
+        return Math.round(tempC) + '°';
+      }
+
+      function titleCase(str) {
+        return String(str || '').toLowerCase().replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+      }
+
+      function weatherIconSvg(kind) {
+        switch (kind) {
+          case 'sun':
+            return '<svg viewBox="0 0 24 24" fill="none">' +
+              '<circle cx="12" cy="12" r="4.5" stroke="#ffb84d" stroke-width="1.8" fill="rgba(255,184,77,0.16)"/>' +
+              '<path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7" stroke="#ffb84d" stroke-width="1.7" stroke-linecap="round"/>' +
+              '</svg>';
+          case 'moon':
+            return '<svg viewBox="0 0 24 24" fill="none">' +
+              '<path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z" stroke="#91f8ff" stroke-width="1.8" fill="rgba(145,248,255,0.12)" stroke-linejoin="round"/>' +
+              '</svg>';
+          case 'partly':
+            return '<svg viewBox="0 0 24 24" fill="none">' +
+              '<circle cx="9" cy="8.5" r="3.2" stroke="#ffb84d" stroke-width="1.6" fill="rgba(255,184,77,0.15)"/>' +
+              '<path d="M9 3v1.4M3.5 8.5h1.4M5.2 4.7l1 1M12.8 4.7l-1 1" stroke="#ffb84d" stroke-width="1.4" stroke-linecap="round"/>' +
+              '<path d="M8.5 18.5h9a3.5 3.5 0 0 0 .4-6.98A4.8 4.8 0 0 0 8.8 11a3.2 3.2 0 0 0-.3 7.5z" stroke="#c8dfe4" stroke-width="1.7" fill="#000000" stroke-linejoin="round"/>' +
+              '</svg>';
+          case 'partly-night':
+            return '<svg viewBox="0 0 24 24" fill="none">' +
+              '<path d="M12.5 5.2a4 4 0 0 1-4.8 5.2A4.2 4.2 0 1 0 12.5 5.2z" stroke="#00eef5" stroke-width="1.5"/>' +
+              '<path d="M8.5 18.5h9a3.5 3.5 0 0 0 .4-6.98A4.8 4.8 0 0 0 8.8 11a3.2 3.2 0 0 0-.3 7.5z" stroke="#c8dfe4" stroke-width="1.7" fill="#000000" stroke-linejoin="round"/>' +
+              '</svg>';
+          case 'fog':
+            return '<svg viewBox="0 0 24 24" fill="none">' +
+              '<path d="M6.5 13h11a3.2 3.2 0 0 0 .3-6.38A4.5 4.5 0 0 0 9.2 6a3 3 0 0 0-2.7 7z" stroke="#7c8f96" stroke-width="1.6"/>' +
+              '<path d="M4 16.5h16M6 19.5h12" stroke="#91f8ff" stroke-width="1.6" stroke-linecap="round"/>' +
+              '</svg>';
+          case 'rain':
+            return '<svg viewBox="0 0 24 24" fill="none">' +
+              '<path d="M6.5 14h11a3.3 3.3 0 0 0 .3-6.58A4.8 4.8 0 0 0 8.5 6.8 3.2 3.2 0 0 0 6.5 14z" stroke="#c8dfe4" stroke-width="1.6" fill="rgba(0,238,255,0.06)"/>' +
+              '<path d="M8.5 16.8l-1 3.2M12.5 16.8l-1 3.2M16.5 16.8l-1 3.2" stroke="#00eef5" stroke-width="1.8" stroke-linecap="round"/>' +
+              '</svg>';
+          case 'snow':
+            return '<svg viewBox="0 0 24 24" fill="none">' +
+              '<path d="M6.5 13.5h11a3.3 3.3 0 0 0 .3-6.58A4.8 4.8 0 0 0 8.5 6.3 3.2 3.2 0 0 0 6.5 13.5z" stroke="#c8dfe4" stroke-width="1.6" fill="rgba(235,252,255,0.06)"/>' +
+              '<circle cx="8.5" cy="17.5" r="1.2" fill="#f5f7f8"/>' +
+              '<circle cx="12.5" cy="19.5" r="1.2" fill="#91f8ff"/>' +
+              '<circle cx="16.2" cy="17.5" r="1.2" fill="#f5f7f8"/>' +
+              '</svg>';
+          case 'storm':
+            return '<svg viewBox="0 0 24 24" fill="none">' +
+              '<path d="M6.5 13.5h11a3.3 3.3 0 0 0 .3-6.58A4.8 4.8 0 0 0 8.5 6.3 3.2 3.2 0 0 0 6.5 13.5z" stroke="#ff5f87" stroke-width="1.6" fill="rgba(255,95,135,0.08)"/>' +
+              '<path d="M12.8 14l-2.3 4h2.2l-1.3 3.5 4.2-4.8h-2.3l1.3-2.7z" fill="#ffb84d"/>' +
+              '</svg>';
+          default:
+            return '<svg viewBox="0 0 24 24" fill="none">' +
+              '<path d="M6.5 17h11a3.8 3.8 0 0 0 .4-7.58A5.2 5.2 0 0 0 7.8 8.7 3.6 3.6 0 0 0 6.5 17z" stroke="#c8dfe4" stroke-width="1.7" fill="rgba(200,223,228,0.07)" stroke-linejoin="round"/>' +
+              '</svg>';
+        }
+      }
+
+      window.__updateWeather = function (b64) {
+        try {
+          const snap = JSON.parse(decodeBase64Utf8(b64));
+          const loc = snap.location || {};
+          const locText = [loc.name, loc.admin1 || loc.countryCode].filter(Boolean).join(', ').toUpperCase();
+          document.getElementById('loc-label').textContent = locText || 'SET LOCATION';
+
+          document.getElementById('hero-icon').innerHTML = weatherIconSvg(snap.icon);
+          document.getElementById('hero-temp').textContent = snap.error ? '--°' : fmtC(snap.currentTempC);
+          document.getElementById('hero-cond').textContent = snap.condition ? titleCase(snap.condition) : 'Offline';
+
+          if (!snap.error) {
+            const popHtml = (snap.precipProbNow && snap.precipProbNow > 0)
+              ? '<span class="pop">' + snap.precipProbNow + '% rain</span>'
+              : '';
+            document.getElementById('hero-hilo').innerHTML =
+              '<span class="hi">H:' + fmtC(snap.highTodayC) + '</span> ' +
+              '<span class="lo">L:' + fmtC(snap.lowTodayC) + '</span>' + popHtml;
+
+            document.getElementById('footer-left').textContent =
+              'Feels ' + fmtC(snap.feelsLikeC) + ' · ' + Math.round(snap.windKmh) + ' km/h';
+            const uvVal = (snap.uvIndexMax != null) ? snap.uvIndexMax : (snap.uvIndex || 0);
+            const uvFmt = uvVal >= 10 ? String(Math.round(uvVal)) : uvVal.toFixed(1).replace(/\.0$/, '');
+            const uvColor = uvVal >= 6 ? 'var(--amber)' : 'inherit';
+            document.getElementById('footer-right').innerHTML =
+              'Humid ' + snap.humidity + '% · <span style="color:' + uvColor + '">UV ' + uvFmt + '</span>';
+          }
+
+          const daysEl = document.getElementById('days-list');
+          const days = snap.days || [];
+          if (days.length === 0) {
+            daysEl.innerHTML = '<div class="empty-state">' + esc(snap.error || 'No forecast data') + '</div>';
+            return;
+          }
+
+          daysEl.innerHTML = days.map(function (d, idx) {
+            const cls = idx === 0 ? 'day-row today' : 'day-row';
+            function slotHtml(s) {
+              return '<div class="slot" title="' + esc(s.condition) + ' (' + s.precipProb + '% precip)">' +
+                weatherIconSvg(s.icon) +
+                '<span class="slot-temp">' + fmtC(s.tempC) + '</span>' +
+                '</div>';
+            }
+            return (
+              '<div class="' + cls + '">' +
+                '<div class="day-label">' +
+                  '<span class="day-name">' + esc(idx === 0 ? 'TODAY' : d.dayLabel) + '</span>' +
+                  '<span class="day-date">' + esc(d.dateShort) + '</span>' +
+                '</div>' +
+                slotHtml(d.morning) +
+                slotHtml(d.afternoon) +
+                slotHtml(d.evening) +
+              '</div>'
+            );
+          }).join('');
+          snapDaysViewport();
+        } catch (err) {
+          console.error('Weather render error:', err);
+        }
+      };
+
+      // Snap .days-list to an exact integer number of WHOLE day rows
+      const ROW_H = 40;
+      const ROW_GAP = 4;
+      function snapDaysViewport() {
+        const wrap = document.getElementById('forecast-wrap');
+        const head = document.getElementById('col-head');
+        const list = document.getElementById('days-list');
+        const hint = document.getElementById('scroll-hint');
+        if (!wrap || !head || !list) return;
+        const rows = list.querySelectorAll('.day-row').length;
+        if (rows === 0) {
+          list.style.height = '';
+          return;
+        }
+        const avail = wrap.clientHeight - head.offsetHeight - 8;
+        const wholeCount = Math.max(1, Math.min(rows, Math.floor((avail + ROW_GAP) / (ROW_H + ROW_GAP))));
+        const exactHeight = wholeCount * ROW_H + Math.max(0, wholeCount - 1) * ROW_GAP + 4;
+        list.style.height = exactHeight + 'px';
+        if (hint) {
+          hint.textContent = (wholeCount < rows) ? ' ↕' : '';
+        }
+      }
+      if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(snapDaysViewport).observe(document.getElementById('forecast-wrap'));
+      }
+      window.addEventListener('resize', snapDaysViewport);
+
+      // Location Picker UI (no GPS)
+      const picker = document.getElementById('loc-picker');
+      const locBtn = document.getElementById('loc-btn');
+      const locInput = document.getElementById('loc-input');
+      const locClose = document.getElementById('loc-close');
+      const locResults = document.getElementById('loc-results');
+      let searchTimer = null;
+
+      function openPicker() {
+        picker.classList.add('open');
+        post('focusInput', {});
+        setTimeout(function () {
+          locInput.focus();
+          locInput.select();
+        }, 40);
+      }
+      function closePicker() {
+        picker.classList.remove('open');
+      }
+
+      window.__openLocationPicker = openPicker;
+
+      locBtn.addEventListener('click', function () {
+        if (picker.classList.contains('open')) closePicker();
+        else openPicker();
+      });
+      locClose.addEventListener('click', closePicker);
+
+      locInput.addEventListener('input', function () {
+        const q = locInput.value.trim();
+        clearTimeout(searchTimer);
+        if (q.length < 2) {
+          locResults.innerHTML = '<div class="loc-hint">Type at least 2 letters...</div>';
+          return;
+        }
+        locResults.innerHTML = '<div class="loc-hint">Searching "' + esc(q) + '"...</div>';
+        searchTimer = setTimeout(function () {
+          post('searchLocation', { query: q });
+        }, 240);
+      });
+
+      locInput.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape') {
+          closePicker();
+        } else if (ev.key === 'Enter') {
+          const first = locResults.querySelector('.loc-item');
+          if (first) first.click();
+        }
+      });
+
+      window.__updateLocationResults = function (b64) {
+        try {
+          const items = JSON.parse(decodeBase64Utf8(b64));
+          if (!items || items.length === 0) {
+            locResults.innerHTML = '<div class="loc-hint">No matching locations found.</div>';
+            return;
+          }
+          locResults.innerHTML = '';
+          items.forEach(function (it) {
+            const btn = document.createElement('button');
+            btn.className = 'loc-item';
+            const sub = [it.admin1, it.countryCode].filter(Boolean).join(', ');
+            btn.innerHTML = '<span>' + esc(it.name) + '</span><span class="loc-item-sub">' + esc(sub) + '</span>';
+            btn.addEventListener('click', function () {
+              post('selectLocation', {
+                name: it.name,
+                admin1: it.admin1 || '',
+                countryCode: it.countryCode || '',
+                latitude: it.latitude,
+                longitude: it.longitude,
+                timezone: it.timezone || 'auto'
+              });
+              locInput.value = '';
+              closePicker();
+            });
+            locResults.appendChild(btn);
+          });
+        } catch (e) {}
+      };
+
+      const refreshBtn = document.getElementById('refresh-btn');
+      refreshBtn.addEventListener('click', function () {
+        refreshBtn.classList.remove('spinning');
+        void refreshBtn.offsetWidth;
+        refreshBtn.classList.add('spinning');
+        post('refresh', {});
+      });
+
+      window.__setCalmMode = function (enabled) {
+        document.documentElement.classList.toggle('calm-mono', Boolean(enabled));
+      };
+
+      requestAnimationFrame(function () {
+        post('ready', {});
+      });
+    })();
+  </script>
+</body>
+</html>

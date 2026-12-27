@@ -1,0 +1,1320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgyAssistant</title>
+  <link rel="stylesheet" href="./xterm.css" />
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000000;
+      -webkit-user-select: none;
+      user-select: none;
+      font-family: "SF Mono", Menlo, Monaco, monospace;
+    }
+    html {
+      transition: filter 0.28s ease;
+    }
+    html.calm-mono {
+      filter: grayscale(100%) brightness(0.58) contrast(0.95);
+    }
+
+    #terminal-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      padding: 5px 7px;
+      background: #000000;
+      border: 1px solid #0b2f35;
+      overflow: hidden;
+    }
+
+    .corner {
+      position: fixed;
+      width: 8px;
+      height: 8px;
+      pointer-events: none;
+      z-index: 30;
+    }
+    .corner.tl { top: 0; left: 0; border-top: 1px solid #006c82; border-left: 1px solid #006c82; }
+    .corner.tr { top: 0; right: 0; border-top: 1px solid #006c82; border-right: 1px solid #006c82; }
+    .corner.bl { bottom: 0; left: 0; border-bottom: 1px solid #006c82; border-left: 1px solid #006c82; }
+    .corner.br { bottom: 0; right: 0; border-bottom: 1px solid #006c82; border-right: 1px solid #006c82; }
+
+    .xterm {
+      height: 100%;
+      width: 100%;
+      background: #000000 !important;
+    }
+
+    .xterm-viewport {
+      background-color: #000000 !important;
+      overflow-y: hidden !important;
+      scrollbar-width: none;
+    }
+
+    .xterm-viewport::-webkit-scrollbar {
+      display: none;
+    }
+
+    .xterm-screen {
+      background-color: #000000 !important;
+    }
+
+    /* 60fps GPU Cyberpunk Glitch Morph FX on Option+Q (Antigravity <-> Gemini) */
+    #portrait-glitch-fx {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 292px;
+      pointer-events: none;
+      z-index: 25;
+      overflow: hidden;
+      opacity: 0;
+    }
+    #portrait-glitch-fx.active {
+      animation: glitch-fx-fade 0.58s steps(1, end) forwards;
+    }
+    .glitch-bar {
+      position: absolute;
+      left: -10px;
+      right: -10px;
+      mix-blend-mode: screen;
+      opacity: 0;
+    }
+    #portrait-glitch-fx.active .glitch-bar.b1 {
+      top: 16%;
+      height: 18px;
+      background: linear-gradient(90deg, rgba(255,58,168,0.55), rgba(0,238,255,0.45), transparent 85%);
+      animation: glitch-slice-1 0.58s linear forwards;
+    }
+    #portrait-glitch-fx.active .glitch-bar.b2 {
+      top: 48%;
+      height: 24px;
+      background: linear-gradient(90deg, transparent 10%, rgba(0,238,255,0.6), rgba(255,58,168,0.5));
+      animation: glitch-slice-2 0.58s linear forwards;
+    }
+    #portrait-glitch-fx.active .glitch-bar.b3 {
+      top: 0;
+      height: 4px;
+      background: #00eef5;
+      box-shadow: 0 0 18px #00eef5, 0 0 8px #ffffff;
+      animation: glitch-sweep 0.54s cubic-bezier(0.22, 0.8, 0.36, 1) forwards;
+    }
+    #terminal-container.portrait-glitching .xterm-screen {
+      animation: xterm-glitch-shake 0.56s steps(1, end) forwards;
+    }
+    @keyframes glitch-fx-fade {
+      0% { opacity: 1; }
+      95% { opacity: 1; }
+      100% { opacity: 0; }
+    }
+    @keyframes glitch-slice-1 {
+      0% { opacity: 0.9; transform: translateX(-12px) translateY(0px); }
+      18% { opacity: 0.2; transform: translateX(14px) translateY(42px); }
+      38% { opacity: 0.95; transform: translateX(-18px) translateY(115px); }
+      58% { opacity: 0.35; transform: translateX(10px) translateY(65px); }
+      78% { opacity: 0.8; transform: translateX(-8px) translateY(180px); }
+      100% { opacity: 0; transform: translateX(0) translateY(220px); }
+    }
+    @keyframes glitch-slice-2 {
+      0% { opacity: 0.1; transform: translateX(14px) translateY(20px); }
+      22% { opacity: 0.85; transform: translateX(-16px) translateY(-45px); }
+      46% { opacity: 0.95; transform: translateX(18px) translateY(55px); }
+      70% { opacity: 0.45; transform: translateX(-10px) translateY(-10px); }
+      88% { opacity: 0.7; transform: translateX(6px) translateY(35px); }
+      100% { opacity: 0; transform: translateX(0) translateY(0); }
+    }
+    @keyframes glitch-sweep {
+      0% { opacity: 1; top: 4px; }
+      85% { opacity: 0.9; top: 276px; }
+      100% { opacity: 0; top: 290px; }
+    }
+    @keyframes xterm-glitch-shake {
+      0%   { transform: translateX(0); filter: none; }
+      10%  { transform: translateX(-4px) skewX(-2deg); filter: hue-rotate(45deg) contrast(1.45) brightness(1.18); }
+      20%  { transform: translateX(5px) skewX(2.5deg); filter: hue-rotate(-55deg) contrast(1.55); }
+      32%  { transform: translateX(-6px) skewX(-1.5deg); filter: saturate(1.9) contrast(1.6) brightness(1.22); }
+      45%  { transform: translateX(4px); filter: hue-rotate(70deg) contrast(1.4); }
+      58%  { transform: translateX(-3px) skewX(1.5deg); filter: hue-rotate(-35deg) contrast(1.3); }
+      72%  { transform: translateX(2px); filter: contrast(1.18) brightness(1.08); }
+      86%  { transform: translateX(-1px); filter: none; }
+      100% { transform: translateX(0); filter: none; }
+    }
+
+    /* Top Prompt Dock styled identically to the agy CLI entry window (─── / > / ───).
+       Expands cleanly OVER #chat-stage while typing a long question, never clipping the top! */
+    #top-prompt-dock {
+      position: absolute;
+      left: 1px;
+      right: 1px;
+      top: 292px;
+      z-index: 30;
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      padding: 5px 10px;
+      background: #000000;
+      border-top: 1px solid #2b4a50;
+      border-bottom: 1px solid #2b4a50;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    #top-prompt-dock.focused {
+      border-top-color: #006c82;
+      border-bottom-color: #006c82;
+    }
+    #top-prompt-dock.expanded {
+      border-bottom-color: #00eef5;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.96);
+    }
+    .prompt-chevron {
+      color: #73989e;
+      font-weight: 700;
+      font-size: 13px;
+      line-height: 1.38;
+      flex-shrink: 0;
+      user-select: none;
+    }
+    #top-prompt-dock.focused .prompt-chevron {
+      color: #00eef5;
+    }
+    #top-prompt-input {
+      flex: 1 1 auto;
+      width: 100%;
+      min-height: 18px;
+      max-height: 360px;
+      resize: none;
+      overflow-y: auto;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #ebfcff;
+      caret-color: #00f0ff;
+      cursor: text;
+      font-family: "SF Mono", Menlo, Monaco, ui-monospace, monospace;
+      font-size: 13px;
+      line-height: 1.38;
+      -webkit-user-select: text;
+      user-select: text;
+      scrollbar-width: thin;
+      scrollbar-color: #006c82 transparent;
+    }
+    #top-prompt-input::selection {
+      background: rgba(0, 240, 255, 0.30);
+      color: #ffffff;
+    }
+
+    /* Solid #000000 stage covering EVERYTHING below the 1-row top prompt bar edge-to-edge */
+    #chat-stage {
+      position: absolute;
+      left: 1px;
+      right: 1px;
+      top: 322px;
+      bottom: 1px;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      background: #000000;
+      overflow: hidden;
+    }
+    #chat-stage.hidden {
+      display: none;
+    }
+
+    #chat-stream {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      background: #000000;
+      color: #cdf5f0;
+      font-family: "SF Mono", Menlo, Monaco, ui-monospace, monospace;
+      font-size: 12.2px;
+      line-height: 1.44;
+      overflow-y: auto;
+      padding: 8px 8px 14px 8px;
+      -webkit-user-select: text;
+      user-select: text;
+      scrollbar-width: thin;
+      scrollbar-color: #0b4a56 transparent;
+    }
+    #chat-stream::-webkit-scrollbar { width: 4px; }
+    #chat-stream::-webkit-scrollbar-track { background: transparent; }
+    #chat-stream::-webkit-scrollbar-thumb { background: #0b4a56; }
+    #chat-stream ::selection {
+      background: rgba(0, 240, 255, 0.28);
+      color: #ebfcff;
+    }
+
+    .chat-turn {
+      display: flex;
+      flex-direction: column;
+      padding-bottom: 18px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid #0b2f35;
+    }
+    .chat-turn.latest {
+      min-height: var(--stream-viewport-h, 460px);
+      margin-bottom: 0;
+      padding-bottom: 14px;
+      border-bottom: none;
+    }
+
+    .turn-prompt {
+      display: flex;
+      align-items: flex-start;
+      gap: 5px;
+      font-size: 10.8px;
+      font-weight: 400;
+      line-height: 1.35;
+      color: #6f969e;
+      white-space: normal;
+      word-break: break-word;
+      padding: 1px 0 7px 0;
+      margin-bottom: 9px;
+      border-bottom: 1px solid rgba(11, 47, 53, 0.7);
+    }
+    .turn-gt {
+      color: #ff3aa8;
+      font-weight: 600;
+      flex-shrink: 0;
+      user-select: none;
+    }
+    .turn-trace {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .trace-card {
+      font-size: 10.6px;
+      line-height: 1.4;
+      border-left: 2px solid #0b2f35;
+      padding: 4px 8px;
+      background: rgba(0, 238, 255, 0.02);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .trace-card.thinking {
+      border-left-color: #b86bff;
+      background: rgba(184, 107, 255, 0.045);
+      color: #9ec0c8;
+    }
+    .trace-card.tool {
+      border-left-color: #ffb84d;
+      background: rgba(255, 184, 77, 0.045);
+      color: #d8f2f5;
+    }
+    .trace-card.result {
+      border-left-color: #006c82;
+      background: rgba(0, 108, 130, 0.06);
+      color: #6f969e;
+      font-size: 10px;
+      max-height: 150px;
+      overflow-y: auto;
+    }
+    .trace-card.live {
+      border-left-color: #00eef5;
+      background: rgba(0, 238, 255, 0.06);
+      color: #91f8ff;
+    }
+    .trace-tag {
+      display: inline-block;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      margin-bottom: 2px;
+      text-transform: uppercase;
+    }
+    .trace-card.thinking .trace-tag { color: #b86bff; }
+    .trace-card.tool .trace-tag { color: #ffb84d; }
+    .trace-card.result .trace-tag { color: #006c82; }
+    .trace-card.live .trace-tag { color: #00eef5; }
+    .trace-body {
+      display: block;
+    }
+    .turn-reply {
+      color: #b4d8de;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .turn-reply .r-head {
+      display: inline-block;
+      color: #00eef5;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      padding: 4px 0 2px 0;
+      border-bottom: 1px solid rgba(0, 238, 255, 0.22);
+      margin-bottom: 2px;
+    }
+    .turn-reply .r-bold {
+      color: #f0fdff;
+      font-weight: 700;
+    }
+    .turn-reply .r-var {
+      color: #ff78d2;
+      background: rgba(255, 58, 168, 0.09);
+      padding: 0 3px;
+      border-radius: 2px;
+    }
+    .turn-reply .r-bullet {
+      color: #00eef5;
+      font-weight: 700;
+    }
+    .turn-reply .r-num {
+      color: #ffb84d;
+      font-weight: 700;
+    }
+    .turn-reply .r-dim {
+      color: #62848c;
+    }
+    .turn-reply .r-file {
+      color: #5ff0ff;
+    }
+    .turn-reply .r-link {
+      color: #5ff0ff;
+      text-decoration: underline;
+      text-decoration-color: rgba(95, 240, 255, 0.4);
+      cursor: pointer;
+    }
+    .status-perm {
+      color: #00ff82;
+      font-weight: 600;
+    }
+    .turn-waiting {
+      color: #41636b;
+      font-size: 12px;
+      letter-spacing: 0.05em;
+    }
+
+    /* Sleek 1-line bottom footer showing mode & permissions (e.g. accept-edits · Gemini Neon · high) */
+    #status-footer {
+      flex-shrink: 0;
+      height: 22px;
+      padding: 0 10px;
+      border-top: 1px solid #0b2f35;
+      background: #000000;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: "SF Mono", Menlo, Monaco, ui-monospace, monospace;
+      font-size: 10.5px;
+      color: #62848c;
+      user-select: none;
+    }
+    #status-left {
+      color: #006c82;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #status-right-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    #status-mode {
+      color: #73989e;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #raw-toggle-btn {
+      background: transparent;
+      border: 1px solid #0b2f35;
+      color: #3a5c64;
+      font-family: inherit;
+      font-size: 9px;
+      letter-spacing: 0.06em;
+      padding: 0px 4px;
+      line-height: 14px;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    #raw-toggle-btn:hover,
+    #raw-toggle-btn.active {
+      color: #00eef5;
+      border-color: #006c82;
+    }
+    #raw-floating-exit {
+      display: none;
+      position: absolute;
+      right: 10px;
+      bottom: 6px;
+      z-index: 32;
+      background: #000000;
+      border: 1px solid #006c82;
+      color: #00eef5;
+      font-family: "SF Mono", Menlo, Monaco, ui-monospace, monospace;
+      font-size: 9.5px;
+      letter-spacing: 0.06em;
+      padding: 2px 6px;
+      cursor: pointer;
+    }
+    #raw-floating-exit.visible {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div class="corner tl"></div>
+  <div class="corner tr"></div>
+  <div class="corner bl"></div>
+  <div class="corner br"></div>
+  <div id="terminal-container">
+    <div id="portrait-glitch-fx">
+      <div class="glitch-bar b1"></div>
+      <div class="glitch-bar b2"></div>
+      <div class="glitch-bar b3"></div>
+    </div>
+    <div id="top-prompt-dock">
+      <span class="prompt-chevron">&gt;</span>
+      <textarea id="top-prompt-input" rows="1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+    </div>
+    <div id="chat-stage">
+      <div id="chat-stream"></div>
+      <div id="status-footer">
+        <span id="status-left"></span>
+        <span id="status-right-wrap">
+          <span id="status-mode">accept-edits</span>
+          <button id="raw-toggle-btn" title="Toggle raw terminal view (⌘⇧R)">RAW</button>
+        </span>
+      </div>
+    </div>
+    <button id="raw-floating-exit" title="Return to clean chat view (⌘⇧R)">EXIT RAW</button>
+  </div>
+
+  <script src="./xterm.js"></script>
+  <script src="./addon-fit.js"></script>
+  <script src="./addon-web-links.js"></script>
+  <script src="./addon-unicode11.js"></script>
+  <script>
+    (function () {
+      function post(type, payload) {
+        try {
+          if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.pty) {
+            window.webkit.messageHandlers.pty.postMessage(Object.assign({ type: type }, payload || {}));
+          }
+        } catch (err) {
+          console.error('Bridge post error:', err);
+        }
+      }
+
+      function base64ToUint8Array(b64) {
+        const bin = atob(b64);
+        const len = bin.length;
+        const bytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) {
+          bytes[i] = bin.charCodeAt(i);
+        }
+        return bytes;
+      }
+
+      function base64ToUtf8(b64) {
+        const bytes = base64ToUint8Array(b64);
+        return new TextDecoder('utf-8').decode(bytes);
+      }
+
+      const initialFontSize = window.__INITIAL_FONT_SIZE || 13;
+
+      // Minimal pitch-dark AgyAssistant palette & Ghostty config match
+      const term = new window.Terminal({
+        allowTransparency: false,
+        allowProposedApi: true,
+        cursorBlink: false,
+        cursorStyle: 'block',
+        fontFamily: '"SF Mono", Menlo, Monaco, ui-monospace, monospace',
+        fontSize: initialFontSize,
+        fontWeight: '400',
+        fontWeightBold: '700',
+        lineHeight: 1.04,
+        letterSpacing: 0,
+        scrollback: 5000,
+        macOptionIsMeta: true,
+        macOptionClickForcesSelection: true,
+        rightClickSelectsWord: false,
+        drawBoldTextInBrightColors: true,
+        theme: {
+          background: '#000000',
+          foreground: '#cdf5f0',
+          cursor: '#00f0ff',
+          cursorAccent: '#000000',
+          selectionBackground: 'rgba(0, 240, 255, 0.25)',
+          selectionForeground: '#ebfcff',
+          black: '#000000',
+          red: '#dc4b6e',
+          green: '#00d778',
+          yellow: '#87eb8c',
+          blue: '#00cdf5',
+          magenta: '#eb4baf',
+          cyan: '#00ebdc',
+          white: '#cdebf0',
+          brightBlack: '#73989e',
+          brightRed: '#ff5f96',
+          brightGreen: '#46ff9b',
+          brightYellow: '#b9ffb4',
+          brightBlue: '#5ff0ff',
+          brightMagenta: '#ff78d2',
+          brightCyan: '#6efff5',
+          brightWhite: '#ebfcff'
+        }
+      });
+
+      const fitAddon = new window.FitAddon.FitAddon();
+      term.loadAddon(fitAddon);
+
+      if (window.WebLinksAddon && window.WebLinksAddon.WebLinksAddon) {
+        const webLinksAddon = new window.WebLinksAddon.WebLinksAddon(function (event, uri) {
+          event.preventDefault();
+          post('openUrl', { url: uri });
+        });
+        term.loadAddon(webLinksAddon);
+      }
+
+      if (window.Unicode11Addon && window.Unicode11Addon.Unicode11Addon) {
+        const unicode11Addon = new window.Unicode11Addon.Unicode11Addon();
+        term.loadAddon(unicode11Addon);
+        term.unicode.activeVersion = '11';
+      }
+
+      const container = document.getElementById('terminal-container');
+      const promptDock = document.getElementById('top-prompt-dock');
+      const promptInput = document.getElementById('top-prompt-input');
+      const chatStage = document.getElementById('chat-stage');
+      const chatStream = document.getElementById('chat-stream');
+      const statusLeft = document.getElementById('status-left');
+      const statusMode = document.getElementById('status-mode');
+      const rawToggleBtn = document.getElementById('raw-toggle-btn');
+      const rawFloatingExit = document.getElementById('raw-floating-exit');
+      const promptHistory = [];
+      let historyCursor = -1;
+      let historyDraft = '';
+      let manualRawMode = false;
+      let lastChatSnap = null;
+      let optimisticPrompt = null;
+      let lastTurnSignature = '';
+      let restingDockHeight = 30;
+      let userPausedTraceScroll = false;
+
+      term.open(container);
+
+      function updateViewportHeightVar() {
+        const h = chatStream.clientHeight;
+        if (h > 40) {
+          chatStream.style.setProperty('--stream-viewport-h', Math.max(120, h - 16) + 'px');
+        }
+      }
+
+      function positionPromptDock() {
+        try {
+          const screenEl = container.querySelector('.xterm-screen');
+          if (!screenEl || !term.rows) return;
+          const cellH = screenEl.getBoundingClientRect().height / term.rows;
+          if (!cellH || cellH < 6) return;
+          const topPx = Math.round(5 + cellH * 18.0);
+          promptDock.style.top = topPx + 'px';
+
+          // Measure 1-row resting dock height so #chat-stage stays FIXED underneath it,
+          // letting long questions expand smoothly OVER #chat-stage without shifting answers!
+          const savedVal = promptInput.value;
+          const savedH = promptInput.style.height;
+          promptInput.style.height = '18px';
+          restingDockHeight = promptDock.offsetHeight || 30;
+          chatStage.style.top = (topPx + restingDockHeight) + 'px';
+          promptInput.style.height = savedH;
+          if (savedVal) syncPromptHeight();
+          updateViewportHeightVar();
+        } catch (e) {}
+      }
+
+      function syncPromptHeight() {
+        promptInput.style.height = '18px';
+        const nextH = Math.min(360, Math.max(18, promptInput.scrollHeight));
+        promptInput.style.height = nextH + 'px';
+        promptDock.classList.toggle('expanded', nextH > 26);
+      }
+
+      function escHtml(s) {
+        return String(s || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      const ANSI_PALETTE = {
+        30: '#62848c', 31: '#ff5f87', 32: '#00ff82', 33: '#ffb84d',
+        34: '#5ff0ff', 35: '#ff6ec7', 36: '#00eef5', 37: '#b4d8de',
+        90: '#62848c', 91: '#ff7096', 92: '#46ff9b', 93: '#ffd070',
+        94: '#ff78d2', 95: '#ff85d8', 96: '#6efff5', 97: '#ffffff'
+      };
+
+      function ansi256ToHex(n) {
+        if (n < 16) {
+          const map16 = ['#62848c','#ff5f87','#00ff82','#ffb84d','#5ff0ff','#ff6ec7','#00eef5','#b4d8de',
+                         '#62848c','#ff7096','#46ff9b','#ffd070','#ff78d2','#ff85d8','#6efff5','#ffffff'];
+          return map16[n] || '#b4d8de';
+        }
+        if (n >= 232) {
+          const v = 8 + (n - 232) * 10;
+          return 'rgb(' + v + ',' + v + ',' + v + ')';
+        }
+        const idx = n - 16;
+        const r = Math.floor(idx / 36) * 51;
+        const g = (Math.floor(idx / 6) % 6) * 51;
+        const b = (idx % 6) * 51;
+        return 'rgb(' + r + ',' + g + ',' + b + ')';
+      }
+
+      function decoratePlainSegment(txt, isStyled) {
+        let h = escHtml(txt);
+        // Clickable URLs
+        h = h.replace(/(https?:\/\/[^\s<]+)/g, '<span class="r-link" data-url="$1">$1</span>');
+        if (!isStyled) {
+          // Subtle cyan highlight on parenthesized file paths like (index.html) or (.local/bin/agy.py)
+          h = h.replace(/\(([A-Za-z0-9_.\/-]+\.(?:swift|py|sh|html|js|json|conf|md|plist))\)/g,
+            '<span class="r-dim">(</span><span class="r-file">$1</span><span class="r-dim">)</span>');
+        }
+        return h;
+      }
+
+      function renderAnsiLine(line) {
+        // Detect standalone bold section header (e.g. "\x1b[1mHow it works\x1b[0m")
+        const standaloneHeader = line.match(/^\x1b\[1m([^\x1b]+)\x1b\[0m\s*$/);
+        if (standaloneHeader) {
+          const inner = standaloneHeader[1].trim();
+          if (inner.length > 0 && inner.length <= 64 && !inner.startsWith('•') && !/^\d+\./.test(inner)) {
+            return '<span class="r-head">' + escHtml(inner) + '</span>';
+          }
+        }
+
+        // Tokenize ANSI SGR sequences (\x1b[...m)
+        const re = /\x1b\[([0-9;]*)m/g;
+        let out = '';
+        let lastIdx = 0;
+        let bold = false, dim = false, italic = false, underline = false;
+        let fg = null, isVarChip = false;
+        let match;
+
+        function emitChunk(chunk, atLineStart) {
+          if (!chunk) return;
+          let text = chunk;
+          let prefixHtml = '';
+          if (atLineStart && !fg && !bold) {
+            const bm = text.match(/^(\s*)(•)(\s+)/);
+            if (bm) {
+              prefixHtml = escHtml(bm[1]) + '<span class="r-bullet">•</span>' + escHtml(bm[3]);
+              text = text.slice(bm[0].length);
+            } else {
+              const nm = text.match(/^(\s*)(\d+\.)(\s+)/);
+              if (nm) {
+                prefixHtml = escHtml(nm[1]) + '<span class="r-num">' + escHtml(nm[2]) + '</span>' + escHtml(nm[3]);
+                text = text.slice(nm[0].length);
+              }
+            }
+          }
+          if (!text) {
+            out += prefixHtml;
+            return;
+          }
+          const styled = Boolean(fg || bold || dim || italic || underline || isVarChip);
+          const inner = decoratePlainSegment(text, styled);
+          if (!styled) {
+            out += prefixHtml + inner;
+            return;
+          }
+          if (isVarChip && !bold) {
+            out += prefixHtml + '<span class="r-var">' + inner + '</span>';
+            return;
+          }
+          const classes = [];
+          const styles = [];
+          if (bold && !fg) classes.push('r-bold');
+          if (dim && !fg) classes.push('r-dim');
+          if (bold && fg) styles.push('font-weight:700');
+          if (italic) styles.push('font-style:italic');
+          if (underline) styles.push('text-decoration:underline');
+          if (fg) styles.push('color:' + fg);
+          const clsAttr = classes.length ? (' class="' + classes.join(' ') + '"') : '';
+          const styAttr = styles.length ? (' style="' + styles.join(';') + '"') : '';
+          out += prefixHtml + '<span' + clsAttr + styAttr + '>' + inner + '</span>';
+        }
+
+        while ((match = re.exec(line)) !== null) {
+          if (match.index > lastIdx) {
+            emitChunk(line.slice(lastIdx, match.index), lastIdx === 0);
+          }
+          const codes = (match[1] === '' ? ['0'] : match[1].split(';')).map(Number);
+          for (let ci = 0; ci < codes.length; ci++) {
+            const c = codes[ci];
+            if (c === 0) {
+              bold = dim = italic = underline = false;
+              fg = null; isVarChip = false;
+            } else if (c === 1) { bold = true; }
+            else if (c === 2) { dim = true; }
+            else if (c === 3) { italic = true; }
+            else if (c === 4) { underline = true; }
+            else if (c === 22) { bold = false; dim = false; }
+            else if (c === 23) { italic = false; }
+            else if (c === 24) { underline = false; }
+            else if (c === 39) { fg = null; isVarChip = false; }
+            else if (c === 94) {
+              // agy CLI uses brightBlue (94) for inline variables, code, paths & shortcuts!
+              fg = '#ff78d2';
+              isVarChip = true;
+            } else if (ANSI_PALETTE[c]) {
+              fg = ANSI_PALETTE[c];
+              isVarChip = false;
+            } else if (c === 38 && codes[ci + 1] === 5 && codes[ci + 2] !== undefined) {
+              fg = ansi256ToHex(codes[ci + 2]);
+              isVarChip = false;
+              ci += 2;
+            } else if (c === 38 && codes[ci + 1] === 2 && codes[ci + 4] !== undefined) {
+              fg = 'rgb(' + codes[ci + 2] + ',' + codes[ci + 3] + ',' + codes[ci + 4] + ')';
+              isVarChip = false;
+              ci += 4;
+            }
+          }
+          lastIdx = re.lastIndex;
+        }
+        if (lastIdx < line.length) {
+          emitChunk(line.slice(lastIdx), lastIdx === 0);
+        }
+        return out;
+      }
+
+      function formatReplyHtml(raw) {
+        return String(raw || '').split('\n').map(renderAnsiLine).join('\n');
+      }
+
+      function scrollToLatestTurnTop() {
+        updateViewportHeightVar();
+        const latestTurn = chatStream.querySelector('.chat-turn.latest');
+        if (latestTurn) {
+          const delta = latestTurn.getBoundingClientRect().top - chatStream.getBoundingClientRect().top;
+          chatStream.scrollTop = Math.max(0, chatStream.scrollTop + delta - 6);
+        }
+      }
+
+      function scrollToLatestTraceBottom() {
+        updateViewportHeightVar();
+        const latestTurn = chatStream.querySelector('.chat-turn.latest');
+        const traceEl = chatStream.querySelector('.chat-turn.latest .turn-trace');
+        if (!latestTurn || !traceEl) return;
+        const streamRect = chatStream.getBoundingClientRect();
+        const turnRect = latestTurn.getBoundingClientRect();
+        const traceRect = traceEl.getBoundingClientRect();
+        const neededHeight = (traceRect.bottom - turnRect.top) + 18;
+        if (neededHeight <= streamRect.height) {
+          chatStream.scrollTop = Math.max(0, chatStream.scrollTop + (turnRect.top - streamRect.top) - 6);
+        } else {
+          const delta = traceRect.bottom - streamRect.bottom + 14;
+          chatStream.scrollTop = Math.max(0, chatStream.scrollTop + delta);
+        }
+      }
+
+      function renderVerboseTraceHtml(entries, fallbackAnsiTrace) {
+        if (entries && entries.length > 0) {
+          return '<div class="turn-trace">' + entries.map(function (e) {
+            const k = escHtml(e.kind || 'live');
+            const tag = escHtml(e.title || k);
+            const body = escHtml(e.body || '');
+            return '<div class="trace-card ' + k + '"><span class="trace-tag">' + tag + '</span><span class="trace-body">' + body + '</span></div>';
+          }).join('') + '</div>';
+        }
+        if (fallbackAnsiTrace) {
+          return '<div class="turn-trace"><div class="trace-card live"><span class="trace-tag">LIVE</span><span class="trace-body">' + formatReplyHtml(fallbackAnsiTrace) + '</span></div></div>';
+        }
+        return '';
+      }
+
+      function renderChatStream(snap, forceSnapToReply) {
+        lastChatSnap = snap;
+        const showRaw = manualRawMode || Boolean(snap && snap.needsRawTerminal && !optimisticPrompt);
+        rawToggleBtn.classList.toggle('active', manualRawMode);
+        chatStage.classList.toggle('hidden', showRaw);
+        rawFloatingExit.classList.toggle('visible', manualRawMode);
+
+        if (snap) {
+          statusLeft.textContent = snap.busy ? 'esc to cancel' : '⇧↵ send';
+          if (snap.statusHint) {
+            const parts = snap.statusHint.split('·').map(function (s) { return s.trim(); }).filter(Boolean);
+            if (parts.length > 0) {
+              statusMode.innerHTML = '<span class="status-perm">' + escHtml(parts[0]) + '</span>' +
+                (parts.length > 1 ? (' · ' + escHtml(parts.slice(1).join(' · '))) : '');
+            } else {
+              statusMode.textContent = snap.statusHint;
+            }
+          } else {
+            statusMode.textContent = (snap.mode === 'gemini') ? 'gemini' : 'antigravity';
+          }
+        }
+        if (showRaw) return;
+
+        const turns = (snap && snap.turns) ? snap.turns.slice() : [];
+
+        if (optimisticPrompt) {
+          const lastT = turns[turns.length - 1];
+          const normOpt = optimisticPrompt.replace(/\s+/g, ' ').trim();
+          const normLast = lastT ? lastT.prompt.replace(/\s+/g, ' ').trim() : '';
+          if (normLast && (normLast === normOpt || normLast.startsWith(normOpt.slice(0, 24)) || normOpt.startsWith(normLast.slice(0, 24)))) {
+            optimisticPrompt = null;
+          } else {
+            turns.push({ prompt: optimisticPrompt, trace: '', reply: '' });
+          }
+        }
+
+        if (turns.length === 0) {
+          chatStream.innerHTML = '';
+          return;
+        }
+
+        const latestTurn = turns[turns.length - 1];
+        const newTurnSig = turns.length + '|' + latestTurn.prompt.slice(0, 80);
+        const isNewTurn = (newTurnSig !== lastTurnSignature);
+        if (forceSnapToReply || isNewTurn) {
+          userPausedTraceScroll = false;
+        }
+        const prevScrollTop = chatStream.scrollTop;
+        const hadVerboseBefore = Boolean(chatStream.querySelector('.turn-trace'));
+
+        const verboseList = (snap && snap.verboseEntries) ? snap.verboseEntries : [];
+        const isBusyNow = Boolean(snap && snap.busy);
+
+        chatStream.innerHTML = turns.map(function (t, idx) {
+          const isLatest = (idx === turns.length - 1);
+          const showVerbose = isLatest && isBusyNow && (verboseList.length > 0 || Boolean(t.trace));
+          const traceHtml = showVerbose ? renderVerboseTraceHtml(verboseList, t.trace) : '';
+          const replyInner = t.reply
+            ? formatReplyHtml(t.reply)
+            : (isLatest && !showVerbose && (isBusyNow || optimisticPrompt)
+                ? '<span class="turn-waiting">…</span>'
+                : '');
+          return (
+            '<section class="chat-turn' + (isLatest ? ' latest' : '') + '">' +
+              '<div class="turn-prompt"><span class="turn-gt">&gt;</span><span>' + escHtml(t.prompt) + '</span></div>' +
+              traceHtml +
+              '<div class="turn-reply">' + replyInner + '</div>' +
+            '</section>'
+          );
+        }).join('');
+
+        lastTurnSignature = newTurnSig;
+        updateViewportHeightVar();
+
+        const hasVerboseNow = Boolean(chatStream.querySelector('.turn-trace'));
+        if (hadVerboseBefore && !hasVerboseNow) {
+          // Verbose thinking just finished — snap cleanly to top of question + answer!
+          userPausedTraceScroll = false;
+          requestAnimationFrame(scrollToLatestTurnTop);
+        } else if (hasVerboseNow && !userPausedTraceScroll) {
+          // Always auto-scroll to keep the newest thinking/tool/live card visible!
+          requestAnimationFrame(scrollToLatestTraceBottom);
+        } else if (forceSnapToReply || isNewTurn) {
+          requestAnimationFrame(scrollToLatestTurnTop);
+        } else {
+          chatStream.scrollTop = prevScrollTop;
+        }
+      }
+
+      window.__updateChatView = function (b64) {
+        try {
+          const snap = JSON.parse(base64ToUtf8(b64));
+          renderChatStream(snap, false);
+        } catch (err) {
+          console.error('updateChatView error:', err);
+        }
+      };
+
+      function submitTopPrompt() {
+        const raw = promptInput.value;
+        if (!raw.trim()) return;
+        if (promptHistory[promptHistory.length - 1] !== raw) {
+          promptHistory.push(raw);
+          if (promptHistory.length > 100) promptHistory.shift();
+        }
+        historyCursor = -1;
+        historyDraft = '';
+        promptInput.value = '';
+        syncPromptHeight();
+
+        if (!manualRawMode) {
+          optimisticPrompt = raw.trim();
+          renderChatStream(lastChatSnap || { busy: true, needsRawTerminal: false, turns: [], statusHint: statusMode.textContent }, true);
+        }
+        post('submitPrompt', { text: raw });
+      }
+
+      // Stop events from bubbling to xterm/tmux while keeping native mouse click, caret placement, and drag-selection 100% intact!
+      ['mousedown', 'mouseup', 'click', 'dblclick', 'wheel'].forEach(function (evtName) {
+        promptDock.addEventListener(evtName, function (ev) {
+          ev.stopPropagation();
+        });
+        chatStage.addEventListener(evtName, function (ev) {
+          ev.stopPropagation();
+        });
+      });
+
+      chatStream.addEventListener('wheel', function (ev) {
+        if (!chatStream.querySelector('.turn-trace')) return;
+        if (ev.deltaY < -2) {
+          userPausedTraceScroll = true;
+        } else if (ev.deltaY > 2) {
+          const traceEl = chatStream.querySelector('.chat-turn.latest .turn-trace');
+          if (traceEl) {
+            const distFromTraceBottom = traceEl.getBoundingClientRect().bottom - chatStream.getBoundingClientRect().bottom;
+            if (distFromTraceBottom <= 24) {
+              userPausedTraceScroll = false;
+            }
+          }
+        }
+      }, { passive: true });
+
+      chatStream.addEventListener('click', function (ev) {
+        const link = ev.target.closest('[data-url]');
+        if (link) {
+          post('openUrl', { url: link.getAttribute('data-url') });
+        }
+      });
+
+      function toggleRawMode() {
+        manualRawMode = !manualRawMode;
+        renderChatStream(lastChatSnap, false);
+        if (manualRawMode) term.focus();
+        else promptInput.focus();
+      }
+      rawToggleBtn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        toggleRawMode();
+      });
+      rawFloatingExit.addEventListener('mousedown', function (ev) { ev.stopPropagation(); });
+      rawFloatingExit.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        toggleRawMode();
+      });
+
+      promptInput.addEventListener('focus', function () {
+        promptDock.classList.add('focused');
+      });
+      promptInput.addEventListener('blur', function () {
+        promptDock.classList.remove('focused');
+      });
+      promptInput.addEventListener('input', function () {
+        syncPromptHeight();
+        post('typing', {});
+      });
+
+      promptInput.addEventListener('keydown', function (ev) {
+        ev.stopPropagation();
+
+        // Cmd+Shift+R -> toggle raw terminal view
+        if (ev.metaKey && ev.shiftKey && !ev.ctrlKey && !ev.altKey && ev.key.toLowerCase() === 'r') {
+          ev.preventDefault();
+          toggleRawMode();
+          return;
+        }
+
+        // Shift+Enter -> submit prompt; Enter -> natural newline inside textarea
+        if (ev.key === 'Enter' && ev.shiftKey && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {
+          ev.preventDefault();
+          submitTopPrompt();
+          return;
+        }
+
+        // Ctrl+C with no selection -> interrupt running agent turn
+        if (ev.ctrlKey && !ev.metaKey && !ev.altKey && ev.key.toLowerCase() === 'c') {
+          if (promptInput.selectionStart === promptInput.selectionEnd) {
+            ev.preventDefault();
+            post('input', { data: '\x03' });
+          }
+          return;
+        }
+
+        // Escape when empty -> send Escape to interrupt/cancel in terminal
+        if (ev.key === 'Escape') {
+          if (!promptInput.value) {
+            ev.preventDefault();
+            post('input', { data: '\x1b' });
+          }
+          return;
+        }
+
+        // Up/Down arrow history when on first/last line
+        if (ev.key === 'ArrowUp' && !ev.shiftKey && !ev.metaKey && !ev.altKey) {
+          const beforeCursor = promptInput.value.slice(0, promptInput.selectionStart);
+          if (!beforeCursor.includes('\n') && promptHistory.length > 0) {
+            ev.preventDefault();
+            if (historyCursor === -1) {
+              historyDraft = promptInput.value;
+              historyCursor = promptHistory.length - 1;
+            } else if (historyCursor > 0) {
+              historyCursor -= 1;
+            }
+            promptInput.value = promptHistory[historyCursor];
+            promptInput.selectionStart = promptInput.selectionEnd = promptInput.value.length;
+            syncPromptHeight();
+          }
+          return;
+        }
+        if (ev.key === 'ArrowDown' && !ev.shiftKey && !ev.metaKey && !ev.altKey) {
+          const afterCursor = promptInput.value.slice(promptInput.selectionEnd);
+          if (!afterCursor.includes('\n') && historyCursor !== -1) {
+            ev.preventDefault();
+            if (historyCursor < promptHistory.length - 1) {
+              historyCursor += 1;
+              promptInput.value = promptHistory[historyCursor];
+            } else {
+              historyCursor = -1;
+              promptInput.value = historyDraft;
+            }
+            promptInput.selectionStart = promptInput.selectionEnd = promptInput.value.length;
+            syncPromptHeight();
+          }
+          return;
+        }
+
+        // Font size shortcuts even while focused in Top Prompt Bar
+        if (ev.metaKey && !ev.ctrlKey && !ev.altKey) {
+          const k = ev.key.toLowerCase();
+          if (k === '=' || k === '+') { ev.preventDefault(); post('fontDelta', { delta: 1 }); return; }
+          if (k === '-') { ev.preventDefault(); post('fontDelta', { delta: -1 }); return; }
+          if (k === '0') { ev.preventDefault(); post('fontDelta', { delta: 0 }); return; }
+        }
+      });
+
+      term.attachCustomKeyEventHandler(function (ev) {
+        if (ev.type !== 'keydown') return true;
+
+        // Shift+Enter -> newline for multi-line prompt input
+        if (ev.key === 'Enter' && ev.shiftKey && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {
+          post('input', { data: '\x1b\r' });
+          return false;
+        }
+
+        if (ev.metaKey && !ev.ctrlKey && !ev.altKey) {
+          const key = ev.key.toLowerCase();
+          if (key === 'c') {
+            post('copy', { text: term.hasSelection() ? term.getSelection() : '' });
+            return false;
+          }
+          if (key === 'v') {
+            post('paste', {});
+            return false;
+          }
+          if (key === 'k') {
+            term.clear();
+            return false;
+          }
+          if (key === 'a') {
+            term.selectAll();
+            return false;
+          }
+          if (key === '=' || key === '+') {
+            post('fontDelta', { delta: 1 });
+            return false;
+          }
+          if (key === '-') {
+            post('fontDelta', { delta: -1 });
+            return false;
+          }
+          if (key === '0') {
+            post('fontDelta', { delta: 0 });
+            return false;
+          }
+        }
+
+        return true;
+      });
+
+      term.onData(function (data) {
+        post('input', { data: data });
+      });
+
+      term.onBinary(function (data) {
+        const bytes = new Uint8Array(data.length);
+        for (let i = 0; i < data.length; i++) {
+          bytes[i] = data.charCodeAt(i) & 0xff;
+        }
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) {
+          bin += String.fromCharCode(bytes[i]);
+        }
+        post('binary', { base64: btoa(bin) });
+      });
+
+      let lastCols = 0;
+      let lastRows = 0;
+      function emitResizeIfNeeded() {
+        const cols = term.cols;
+        const rows = term.rows;
+        if (cols > 0 && rows > 0 && (cols !== lastCols || rows !== lastRows)) {
+          lastCols = cols;
+          lastRows = rows;
+          post('resize', { cols: cols, rows: rows });
+        }
+      }
+
+      term.onResize(function () {
+        emitResizeIfNeeded();
+      });
+
+      let fitFrame = null;
+      function scheduleFit() {
+        if (fitFrame !== null) return;
+        fitFrame = requestAnimationFrame(function () {
+          fitFrame = null;
+          try {
+            fitAddon.fit();
+            emitResizeIfNeeded();
+            positionPromptDock();
+          } catch (e) {}
+        });
+      }
+
+      const resizeObserver = new ResizeObserver(function () {
+        scheduleFit();
+      });
+      resizeObserver.observe(container);
+      window.addEventListener('resize', scheduleFit);
+
+      container.addEventListener('mousedown', function (ev) {
+        if (promptDock.contains(ev.target) || chatStage.contains(ev.target)) return;
+        post('focus', {});
+        setTimeout(function () { term.focus(); }, 0);
+      });
+
+      window.__ptyOutput = function (base64) {
+        try {
+          term.write(base64ToUint8Array(base64));
+        } catch (err) {
+          console.error('ptyOutput error:', err);
+        }
+      };
+
+      window.__pasteText = function (base64) {
+        try {
+          const text = base64ToUtf8(base64);
+          if (!text) return;
+          if (document.activeElement === promptInput) {
+            const start = promptInput.selectionStart || 0;
+            const end = promptInput.selectionEnd || 0;
+            const val = promptInput.value;
+            promptInput.value = val.slice(0, start) + text + val.slice(end);
+            const caret = start + text.length;
+            promptInput.selectionStart = promptInput.selectionEnd = caret;
+            syncPromptHeight();
+            promptInput.focus();
+          } else {
+            term.paste(text);
+          }
+        } catch (err) {
+          console.error('pasteText error:', err);
+        }
+      };
+
+      window.__insertIntoPrompt = function (base64) {
+        try {
+          const text = base64ToUtf8(base64);
+          if (!text) return;
+          const start = promptInput.selectionStart || promptInput.value.length;
+          const end = promptInput.selectionEnd || promptInput.value.length;
+          const val = promptInput.value;
+          promptInput.value = val.slice(0, start) + text + val.slice(end);
+          const caret = start + text.length;
+          promptInput.selectionStart = promptInput.selectionEnd = caret;
+          syncPromptHeight();
+          promptInput.focus();
+        } catch (err) {
+          console.error('insertIntoPrompt error:', err);
+        }
+      };
+
+      window.__setFontSize = function (size) {
+        term.options.fontSize = size;
+        promptInput.style.fontSize = size + 'px';
+        chatStream.style.fontSize = Math.max(10.5, size - 0.8) + 'px';
+        scheduleFit();
+      };
+
+      window.__focusTerminal = function () {
+        if (manualRawMode || (lastChatSnap && lastChatSnap.needsRawTerminal)) {
+          term.focus();
+        } else {
+          promptInput.focus();
+        }
+      };
+
+      window.__fitTerminal = function () {
+        scheduleFit();
+      };
+
+      window.__getSelection = function () {
+        if (document.activeElement === promptInput) {
+          const s = promptInput.selectionStart || 0;
+          const e = promptInput.selectionEnd || 0;
+          if (e > s) return promptInput.value.slice(s, e);
+        }
+        const domSel = window.getSelection ? window.getSelection().toString() : '';
+        if (domSel) return domSel;
+        return term.hasSelection() ? term.getSelection() : '';
+      };
+
+      window.__selectAll = function () {
+        if (document.activeElement === promptInput) {
+          promptInput.select();
+        } else {
+          term.selectAll();
+        }
+      };
+
+      window.__resetTerminal = function () {
+        term.reset();
+        scheduleFit();
+      };
+
+      window.__setCalmMode = function (enabled) {
+        document.documentElement.classList.toggle('calm-mono', Boolean(enabled));
+      };
+
+      let glitchCleanupTimer = null;
+      window.__triggerPortraitGlitch = function () {
+        const fx = document.getElementById('portrait-glitch-fx');
+        if (!fx) return;
+        const topPx = parseInt(promptDock.style.top, 10);
+        if (topPx > 80) fx.style.height = topPx + 'px';
+        fx.classList.remove('active');
+        container.classList.remove('portrait-glitching');
+        void fx.offsetWidth;
+        fx.classList.add('active');
+        container.classList.add('portrait-glitching');
+        clearTimeout(glitchCleanupTimer);
+        glitchCleanupTimer = setTimeout(function () {
+          fx.classList.remove('active');
+          container.classList.remove('portrait-glitching');
+        }, 620);
+      };
+
+      requestAnimationFrame(function () {
+        fitAddon.fit();
+        lastCols = term.cols;
+        lastRows = term.rows;
+        positionPromptDock();
+        promptInput.focus();
+        post('ready', { cols: term.cols, rows: term.rows });
+      });
+    })();
+  </script>
+</body>
+</html>

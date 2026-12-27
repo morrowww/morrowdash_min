@@ -1,0 +1,32 @@
+{
+  "bottom_offset" : 0,
+  "clock_24h" : false,
+  "icon_size" : 26,
+  "icon_style" : "color",
+  "max_recent_apps" : 0,
+  "panel_height" : 46,
+  "pinned_apps" : [
+    "Firefox",
+    "Finder",
+    "Notes",
+    "iPhone Mirroring",
+    "System Settings"
+  ],
+  "recent_apps" : [],
+  "show_tooltips" : true,
+  "theme" : {
+    "accent" : "#3DAEE9",
+    "badge_bg" : "#DA4453",
+    "badge_text" : "#FFFFFF",
+    "divider" : "#24272B",
+    "icon_active" : "#EFF0F1",
+    "icon_hover" : "#FFFFFF",
+    "icon_idle" : "#6E767E",
+    "icon_running" : "#BDC3C7",
+    "pill_alpha" : 0.99,
+    "pill_bg" : "#050506",
+    "pill_border" : "#16181B",
+    "pill_border_alpha" : 1,
+    "prompt" : "#3DAEE9"
+  }
+}
