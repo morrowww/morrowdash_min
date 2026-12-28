@@ -38,18 +38,6 @@
       overflow: hidden;
     }
 
-    .corner {
-      position: fixed;
-      width: 8px;
-      height: 8px;
-      pointer-events: none;
-      z-index: 30;
-    }
-    .corner.tl { top: 0; left: 0; border-top: 1px solid #006c82; border-left: 1px solid #006c82; }
-    .corner.tr { top: 0; right: 0; border-top: 1px solid #006c82; border-right: 1px solid #006c82; }
-    .corner.bl { bottom: 0; left: 0; border-bottom: 1px solid #006c82; border-left: 1px solid #006c82; }
-    .corner.br { bottom: 0; right: 0; border-bottom: 1px solid #006c82; border-right: 1px solid #006c82; }
-
     .xterm {
       height: 100%;
       width: 100%;
@@ -489,10 +477,6 @@
   </style>
 </head>
 <body>
-  <div class="corner tl"></div>
-  <div class="corner tr"></div>
-  <div class="corner bl"></div>
-  <div class="corner br"></div>
   <div id="terminal-container">
     <div id="portrait-glitch-fx">
       <div class="glitch-bar b1"></div>
