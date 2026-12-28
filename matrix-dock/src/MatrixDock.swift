@@ -107,6 +107,7 @@ struct DockTheme: Codable {
 
 struct DockConfig: Codable {
     var pinned_apps: [String]
+    var hidden_apps: [String]
     var recent_apps: [String]
     var max_recent_apps: Int
     var show_tooltips: Bool
@@ -119,6 +120,7 @@ struct DockConfig: Codable {
 
     static let defaultConfig = DockConfig(
         pinned_apps: ["Finder", "Firefox", "Messages", "Notes", "iPhone Mirroring", "System Settings", "Ghostty"],
+        hidden_apps: [],
         recent_apps: [],
         max_recent_apps: 3,
         show_tooltips: true,
@@ -132,6 +134,7 @@ struct DockConfig: Codable {
 
     init(
         pinned_apps: [String],
+        hidden_apps: [String] = [],
         recent_apps: [String] = [],
         max_recent_apps: Int = 3,
         show_tooltips: Bool,
@@ -143,6 +146,7 @@ struct DockConfig: Codable {
         theme: DockTheme
     ) {
         self.pinned_apps = pinned_apps
+        self.hidden_apps = hidden_apps
         self.recent_apps = recent_apps
         self.max_recent_apps = max_recent_apps
         self.show_tooltips = show_tooltips
@@ -158,6 +162,7 @@ struct DockConfig: Codable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let d = DockConfig.defaultConfig
         pinned_apps = try c.decodeIfPresent([String].self, forKey: .pinned_apps) ?? d.pinned_apps
+        hidden_apps = try c.decodeIfPresent([String].self, forKey: .hidden_apps) ?? d.hidden_apps
         recent_apps = try c.decodeIfPresent([String].self, forKey: .recent_apps) ?? d.recent_apps
         max_recent_apps = try c.decodeIfPresent(Int.self, forKey: .max_recent_apps) ?? d.max_recent_apps
         show_tooltips = try c.decodeIfPresent(Bool.self, forKey: .show_tooltips) ?? d.show_tooltips
@@ -2597,43 +2602,49 @@ final class MatrixDockController: NSObject, NSApplicationDelegate, DockItemViewD
 
     private func startTimers() {
         badgeTimer?.invalidate()
-        badgeTimer = Timer.scheduledTimer(withTimeInterval: 3.0, repeats: true) { [weak self] _ in
+        clockTimer?.invalidate()
+        clockTimer = nil
+
+        // Single coalesced 4.0s timer (halves CPU wakeups vs staggered timers; 1.5s macOS energy tolerance)
+        badgeTimer = Timer.scheduledTimer(withTimeInterval: 4.0, repeats: true) { [weak self] _ in
             guard let self = self, !self.isScreenAsleep else { return }
             self.pollTick += 1
             self.checkConfigReload()
-            // AX badges are in-process (<1ms, zero forks). Only fork lsappinfo every 12s (or 6s if AX not granted).
-            let axTrusted = AXIsProcessTrusted()
-            let runLS = axTrusted ? (self.pollTick % 4 == 0) : (self.pollTick % 2 == 0)
-            self.pollBadgesAsync(includeLSAppInfo: runLS)
-            if self.pollTick % 3 == 0 {
-                self.refreshVolumeAsync()
-            }
-            if self.pollTick % 5 == 0 {
-                self.refreshTrashStatus()
-                self.refreshBatteryStatus()
-            }
-        }
-        badgeTimer?.tolerance = 0.8
 
-        clockTimer?.invalidate()
-        clockTimer = Timer.scheduledTimer(withTimeInterval: 2.5, repeats: true) { [weak self] _ in
-            guard let self = self, !self.isScreenAsleep else { return }
+            // Minute-exact clock redraw (only repaints once per minute)
             let curMin = Int(Date().timeIntervalSince1970 / 60.0)
             if curMin != self.lastClockMinute {
                 self.lastClockMinute = curMin
                 self.clockView.needsDisplay = true
             }
-            let currentWindowPIDs = self.pidsWithOpenWindows()
-            if currentWindowPIDs != self.lastWindowPIDs {
-                self.lastWindowPIDs = currentWindowPIDs
-                if !self.isDragging {
-                    self.rebuildDock()
-                } else {
-                    self.pendingRefresh = true
+
+            // AX badges are in-process (<1ms, zero forks). Only run backup lsappinfo fork every 60s when AX is granted.
+            let axTrusted = AXIsProcessTrusted()
+            let runLS = axTrusted ? (self.pollTick % 15 == 0) : (self.pollTick % 3 == 0)
+            self.pollBadgesAsync(includeLSAppInfo: runLS)
+
+            // Window-presence backup check every 8s (launch/quit/activate/hide notifications already update instantaneously)
+            if self.pollTick % 2 == 0 {
+                let currentWindowPIDs = self.pidsWithOpenWindows()
+                if currentWindowPIDs != self.lastWindowPIDs {
+                    self.lastWindowPIDs = currentWindowPIDs
+                    if !self.isDragging {
+                        self.rebuildDock()
+                    } else {
+                        self.pendingRefresh = true
+                    }
                 }
             }
+
+            if self.pollTick % 3 == 0 {
+                self.refreshVolumeAsync()
+            }
+            if self.pollTick % 8 == 0 {
+                self.refreshTrashStatus()
+                self.refreshBatteryStatus()
+            }
         }
-        clockTimer?.tolerance = 0.5
+        badgeTimer?.tolerance = 1.5
     }
 
     @objc private func handleScreenSleep() {
@@ -3603,12 +3614,15 @@ final class MatrixDockController: NSObject, NSApplicationDelegate, DockItemViewD
         }
 
         // 2. Right of separator: currently open unpinned apps with at least one window OR an active notification badge
+        let hiddenKeys = Set(config.hidden_apps.map { normKey($0) })
         var openKeysAdded = Set<String>()
         for app in running where !matchedPIDs.contains(app.processIdentifier) {
             let pid = app.processIdentifier
             let rawName = app.localizedName ?? app.bundleURL?.deletingPathExtension().lastPathComponent ?? "App"
             let name = rawName.trimmingCharacters(in: CharacterSet.controlCharacters.union(CharacterSet(charactersIn: "\u{200E}\u{200F}\u{FEFF}")))
             let key = normKey(name)
+            let bidLow = (app.bundleIdentifier ?? "").lowercased()
+            if hiddenKeys.contains(key) || (!bidLow.isEmpty && hiddenKeys.contains(bidLow)) { continue }
             let badge = badgeFor(name: name, bundleID: app.bundleIdentifier, bundleURL: app.bundleURL, pid: pid)
             let recentlyLaunched = now.timeIntervalSince(app.launchDate ?? .distantPast) < 2.5
             guard windowPIDs.contains(pid) || app.isHidden || recentlyLaunched || !badge.isEmpty else { continue }
@@ -4027,6 +4041,10 @@ final class MatrixDockController: NSObject, NSApplicationDelegate, DockItemViewD
             let pin = NSMenuItem(title: "Pin to Panel", action: #selector(menuPinApp(_:)), keyEquivalent: "")
             pin.target = self; pin.representedObject = item.displayName
             menu.addItem(pin)
+
+            let hideFromDock = NSMenuItem(title: "Hide from Panel", action: #selector(menuHideFromPanel(_:)), keyEquivalent: "")
+            hideFromDock.target = self; hideFromDock.representedObject = item.displayName
+            menu.addItem(hideFromDock)
         } else {
             let unpin = NSMenuItem(title: "Unpin from Panel", action: #selector(menuUnpinApp(_:)), keyEquivalent: "")
             unpin.target = self; unpin.representedObject = item.displayName
@@ -4199,6 +4217,16 @@ final class MatrixDockController: NSObject, NSApplicationDelegate, DockItemViewD
         config.icon_size = max(18, round(config.panel_height - 18))
         saveConfig()
         layoutDock(animated: true)
+    }
+
+    @objc private func menuHideFromPanel(_ sender: NSMenuItem) {
+        guard let name = sender.representedObject as? String else { return }
+        let key = normKey(name)
+        if !config.hidden_apps.contains(where: { normKey($0) == key }) {
+            config.hidden_apps.append(name)
+            saveConfig()
+            rebuildDock()
+        }
     }
 
     @objc private func menuClearRecents() {

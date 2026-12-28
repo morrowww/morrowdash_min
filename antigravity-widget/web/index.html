@@ -195,7 +195,7 @@
       max-height: 360px;
       resize: none;
       overflow-y: auto;
-      background: transparent;
+      background: #000000;
       border: none;
       outline: none;
       color: #ebfcff;
@@ -206,8 +206,28 @@
       line-height: 1.38;
       -webkit-user-select: text;
       user-select: text;
+      transform: translateZ(0);
       scrollbar-width: thin;
       scrollbar-color: #006c82 transparent;
+    }
+    #prompt-height-mirror {
+      position: fixed;
+      top: -9999px;
+      left: -9999px;
+      visibility: hidden;
+      pointer-events: none;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+      font-family: "SF Mono", Menlo, Monaco, ui-monospace, monospace;
+      font-size: 13px;
+      line-height: 1.38;
+      padding: 0;
+      border: 0;
+    }
+    body:not(.raw-mode) .xterm-cursor,
+    body:not(.raw-mode) .xterm-cursor-layer {
+      opacity: 0 !important;
     }
     #top-prompt-input::selection {
       background: rgba(0, 240, 255, 0.30);
@@ -483,6 +503,7 @@
       <span class="prompt-chevron">&gt;</span>
       <textarea id="top-prompt-input" rows="1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
     </div>
+    <div id="prompt-height-mirror" aria-hidden="true"></div>
     <div id="chat-stage">
       <div id="chat-stream"></div>
       <div id="status-footer">
@@ -541,7 +562,7 @@
         fontWeightBold: '700',
         lineHeight: 1.04,
         letterSpacing: 0,
-        scrollback: 5000,
+        scrollback: 1200,
         macOptionIsMeta: true,
         macOptionClickForcesSelection: true,
         rightClickSelectsWord: false,
@@ -640,9 +661,20 @@
       }
 
       function syncPromptHeight() {
-        promptInput.style.height = '18px';
-        const nextH = Math.min(360, Math.max(18, promptInput.scrollHeight));
-        promptInput.style.height = nextH + 'px';
+        const mirror = document.getElementById('prompt-height-mirror');
+        let nextH = 18;
+        if (mirror) {
+          const w = promptInput.clientWidth;
+          if (w > 20) mirror.style.width = w + 'px';
+          mirror.style.fontSize = promptInput.style.fontSize || '13px';
+          const val = promptInput.value || '';
+          mirror.textContent = val.endsWith('\n') ? (val + ' ') : (val || ' ');
+          nextH = Math.min(360, Math.max(18, Math.ceil(mirror.scrollHeight)));
+        }
+        const curH = parseInt(promptInput.style.height, 10) || 18;
+        if (curH !== nextH) {
+          promptInput.style.height = nextH + 'px';
+        }
         promptDock.classList.toggle('expanded', nextH > 26);
       }
 

@@ -52,7 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         batteryVC.onResizeWidthDelta = { [weak self] delta in
             guard let self = self else { return }
             var frame = self.widgetWindow.frame
-            let newW = min(max(frame.width + delta, 260), 600)
+            let newW = min(max(frame.width + delta, 150), 600)
             frame.size.width = newW
             self.widgetWindow.setFrame(frame, display: true)
         }
@@ -125,18 +125,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func startFollowTimer() {
         agyFollowTimer?.invalidate()
-        agyFollowTimer = Timer.scheduledTimer(withTimeInterval: 8.0, repeats: true) { [weak self] _ in
+        guard !isFlippedHidden else { return }
+        agyFollowTimer = Timer.scheduledTimer(withTimeInterval: 30.0, repeats: true) { [weak self] _ in
             guard let self = self, !self.isFlippedHidden else { return }
             guard !BatteryWidgetSettings.shared.useCustomOrigin else { return }
-            let cur = BatteryWidgetSettings.liveCalendarWidgetFrame() ?? BatteryWidgetSettings.antigravityWidgetFrame()
+            let cur = BatteryWidgetSettings.liveWeatherWidgetFrame() ?? BatteryWidgetSettings.antigravityWidgetFrame()
             let moved = abs(cur.maxX - self.lastObservedAgyFrame.maxX) > 2
-                || abs(cur.maxY - self.lastObservedAgyFrame.maxY) > 2
+                || abs(cur.minY - self.lastObservedAgyFrame.minY) > 2
+                || abs(cur.height - self.lastObservedAgyFrame.height) > 2
             if moved {
                 self.lastObservedAgyFrame = cur
                 self.widgetWindow.updateDockedFrame(animated: true)
             }
         }
-        agyFollowTimer?.tolerance = 2.0
+        agyFollowTimer?.tolerance = 10.0
     }
 
     @objc private func handleScreenSleep() {
@@ -146,6 +148,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func handleScreenWake() {
+        guard !isFlippedHidden else { return }
         monitor.resume()
         startFollowTimer()
     }
@@ -306,16 +309,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             window: widgetWindow,
             hide: hide,
             baseTime: parsed.baseTime,
-            delay: hide ? 0.12 : 0.04,
+            delay: hide ? 0.20 : 0.00,
             duration: 0.36,
             restAlpha: preset.alphaValue,
             onStateWillChange: { [weak self] isHiding in
                 if !isHiding {
                     self?.monitor.start()
+                    self?.startFollowTimer()
                 }
             },
             onCompleted: { [weak self] isHiding in
                 if isHiding {
+                    self?.agyFollowTimer?.invalidate()
+                    self?.agyFollowTimer = nil
                     self?.monitor.stop()
                 }
             }

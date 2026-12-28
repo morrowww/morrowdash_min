@@ -189,6 +189,7 @@ final class WidgetFlipAnimator {
                 rootLayer?.isHidden = true
                 window?.alphaValue = 0.0
                 window?.ignoresMouseEvents = true
+                window?.orderOut(nil)
             } else {
                 rootLayer?.opacity = 1.0
                 rootLayer?.isHidden = false

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Modular installer for morrowdash_min (macOS 14+).
-# Installs all 5 components by default, or individual components via flags.
+# Installs all 6 components by default, or individual components via flags.
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -8,6 +8,7 @@ LAUNCH_AGENTS_DIR="$HOME/Library/LaunchAgents"
 UID_NUM="$(id -u)"
 
 INSTALL_AGY=0
+INSTALL_MUSIC=0
 INSTALL_CALENDAR=0
 INSTALL_BATTERY=0
 INSTALL_WEATHER=0
@@ -21,10 +22,11 @@ Usage: ./install.sh [OPTIONS]
 
 Install all components (default when no flag is passed), or pick individual ones:
 
-  --all                   Install all five components (default)
+  --all                   Install all six components (default)
   --antigravity-widget    Install Antigravity Widget (dual-model AI client + glitch morph + scripts)
-  --calendar-widget       Install Minimal Proton Calendar Widget (ICS feed, travel TZ shifting)
-  --battery-widget        Install Minimal Battery Widget (IOKit + Bluetooth + iOS devices)
+  --youtube-music-widget  Install YouTube Music + Rolling Notepad Widget (Option+A flip, audio-only)
+  --calendar-widget       Install Minimal Proton Calendar Widget (ICS feed, 7-day condensed, travel TZ)
+  --battery-widget        Install Minimal Battery Widget (bottom-right strip, IOKit + Bluetooth + iOS)
   --weather-widget        Install Minimal Weather Widget (7-day forecast + daily max UV, zero GPS)
   --matrix-dock           Install Matrix Dock (Spotlight launcher, AX badges, CoreAudio volume)
   --no-hide-dock          Do not auto-hide the native macOS Dock when installing Matrix Dock
@@ -36,8 +38,9 @@ EOF
 while [ $# -gt 0 ]; do
     case "$1" in
         --all)
-            INSTALL_AGY=1; INSTALL_CALENDAR=1; INSTALL_BATTERY=1; INSTALL_WEATHER=1; INSTALL_DOCK=1 ;;
+            INSTALL_AGY=1; INSTALL_MUSIC=1; INSTALL_CALENDAR=1; INSTALL_BATTERY=1; INSTALL_WEATHER=1; INSTALL_DOCK=1 ;;
         --antigravity-widget|--agy|--only-antigravity) INSTALL_AGY=1 ;;
+        --youtube-music-widget|--music|--ytm)          INSTALL_MUSIC=1 ;;
         --calendar-widget|--calendar|--only-calendar)  INSTALL_CALENDAR=1 ;;
         --battery-widget|--battery|--only-battery)     INSTALL_BATTERY=1 ;;
         --weather-widget|--weather|--only-weather)     INSTALL_WEATHER=1 ;;
@@ -50,8 +53,8 @@ while [ $# -gt 0 ]; do
     shift
 done
 
-if [ "$INSTALL_AGY" -eq 0 ] && [ "$INSTALL_CALENDAR" -eq 0 ] && [ "$INSTALL_BATTERY" -eq 0 ] && [ "$INSTALL_WEATHER" -eq 0 ] && [ "$INSTALL_DOCK" -eq 0 ]; then
-    INSTALL_AGY=1; INSTALL_CALENDAR=1; INSTALL_BATTERY=1; INSTALL_WEATHER=1; INSTALL_DOCK=1
+if [ "$INSTALL_AGY" -eq 0 ] && [ "$INSTALL_MUSIC" -eq 0 ] && [ "$INSTALL_CALENDAR" -eq 0 ] && [ "$INSTALL_BATTERY" -eq 0 ] && [ "$INSTALL_WEATHER" -eq 0 ] && [ "$INSTALL_DOCK" -eq 0 ]; then
+    INSTALL_AGY=1; INSTALL_MUSIC=1; INSTALL_CALENDAR=1; INSTALL_BATTERY=1; INSTALL_WEATHER=1; INSTALL_DOCK=1
 fi
 
 if ! command -v swiftc >/dev/null 2>&1; then
@@ -133,6 +136,14 @@ if [ "$INSTALL_WEATHER" -eq 1 ]; then
     bash "$REPO_DIR/weather-widget/build.sh"
     write_launch_agent "com.antigravity.weather-widget" "$HOME/Applications/WeatherWidget.app/Contents/MacOS/WeatherWidget" "crash" "weather-widget"
     [ "$START_APPS" -eq 1 ] && restart_launch_agent "com.antigravity.weather-widget"
+fi
+
+if [ "$INSTALL_MUSIC" -eq 1 ]; then
+    echo "==> Installing YouTube Music + Rolling Notepad Widget..."
+    bash "$REPO_DIR/youtube-music-widget/build.sh"
+    write_launch_agent "com.antigravity.nowplaying-widget" "$HOME/Applications/NowPlayingWidget.app/Contents/MacOS/NowPlayingWidget" "crash" "nowplaying-widget"
+    [ "$START_APPS" -eq 1 ] && restart_launch_agent "com.antigravity.nowplaying-widget"
+    echo "    Note: Click 'Sign in' inside the YouTube Music widget to link your own YouTube account."
 fi
 
 if [ "$INSTALL_DOCK" -eq 1 ]; then

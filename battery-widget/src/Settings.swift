@@ -104,19 +104,19 @@ final class BatteryWidgetSettings {
     var width: CGFloat {
         get {
             let saved = defaults.double(forKey: Keys.width)
-            if saved == 0 { return layoutPreset.defaultWidth }
-            return CGFloat(min(max(saved, 260), 600))
+            if saved == 0 { return 172 }
+            return CGFloat(min(max(saved, 150), 600))
         }
-        set { defaults.set(Double(min(max(newValue, 260), 600)), forKey: Keys.width) }
+        set { defaults.set(Double(min(max(newValue, 150), 600)), forKey: Keys.width) }
     }
 
     var height: CGFloat {
         get {
             let saved = defaults.double(forKey: Keys.height)
-            if saved == 0 { return layoutPreset.defaultHeight ?? 420 }
-            return CGFloat(min(max(saved, 200), 1200))
+            if saved == 0 { return 240 }
+            return CGFloat(min(max(saved, 140), 1200))
         }
-        set { defaults.set(Double(min(max(newValue, 200), 1200)), forKey: Keys.height) }
+        set { defaults.set(Double(min(max(newValue, 140), 1200)), forKey: Keys.height) }
     }
 
     var gapFromAgy: CGFloat {
@@ -144,6 +144,26 @@ final class BatteryWidgetSettings {
             defaults.set(Double(newValue.y), forKey: Keys.customOriginY)
             defaults.set(true, forKey: Keys.useCustomOrigin)
         }
+    }
+
+    /// Reads the live WeatherWidget frame (in AppKit coordinates) so Battery docks cleanly to its right in the bottom-right slot.
+    static func liveWeatherWidgetFrame() -> NSRect? {
+        let screen = NSScreen.screens.first ?? NSScreen.main
+        let screenH = screen?.frame.height ?? 982
+        if let list = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] {
+            for win in list {
+                let owner = (win[kCGWindowOwnerName as String] as? String) ?? ""
+                let layer = (win[kCGWindowLayer as String] as? Int) ?? 0
+                if owner.contains("Weather") && layer < 0,
+                   let bounds = win[kCGWindowBounds as String] as? [String: CGFloat],
+                   let x = bounds["X"], let cgY = bounds["Y"],
+                   let w = bounds["Width"], let h = bounds["Height"], w >= 240, h >= 200 {
+                    let appKitY = screenH - cgY - h
+                    return NSRect(x: x, y: appKitY, width: w, height: h)
+                }
+            }
+        }
+        return nil
     }
 
     /// Reads the live CalendarWidget frame (in AppKit screen coordinates) so Battery + Weather dock cleanly to its right.

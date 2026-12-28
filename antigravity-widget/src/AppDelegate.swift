@@ -433,36 +433,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func pausePortraitAnimForFlip() {
+        terminalVC.setFlipSleeping(true)
         let cfg = "\(NSHomeDirectory())/.config/agy-assistant"
-        let statePath = "\(cfg)/anim_state"
+        let sleepPath = "\(cfg)/flip_sleep"
         let pidPath = "\(cfg)/anim.pid"
-        let cur = (try? String(contentsOfFile: statePath, encoding: .utf8))?
-            .trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? "on"
-        if cur == "on" || cur == "fast" {
-            savedAnimStateBeforeFlip = cur
-            try? "still\n".write(toFile: statePath, atomically: true, encoding: .utf8)
-            if let pidStr = try? String(contentsOfFile: pidPath, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines),
-               let pid = Int32(pidStr), pid > 0 {
-                kill(pid, SIGUSR1)
-            }
-        } else {
-            savedAnimStateBeforeFlip = nil
+        try? "1\n".write(toFile: sleepPath, atomically: true, encoding: .utf8)
+        if let pidStr = try? String(contentsOfFile: pidPath, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines),
+           let pid = Int32(pidStr), pid > 0 {
+            kill(pid, SIGUSR1)
         }
     }
 
     private func restorePortraitAnimIfSaved() {
-        guard let saved = savedAnimStateBeforeFlip else { return }
-        savedAnimStateBeforeFlip = nil
         let cfg = "\(NSHomeDirectory())/.config/agy-assistant"
-        let statePath = "\(cfg)/anim_state"
+        let sleepPath = "\(cfg)/flip_sleep"
         let actPath = "\(cfg)/last_activity"
         let pidPath = "\(cfg)/anim.pid"
-        try? "\(saved)\n".write(toFile: statePath, atomically: true, encoding: .utf8)
+        try? FileManager.default.removeItem(atPath: sleepPath)
         try? "\(Int(Date().timeIntervalSince1970))\n".write(toFile: actPath, atomically: true, encoding: .utf8)
         if let pidStr = try? String(contentsOfFile: pidPath, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines),
            let pid = Int32(pidStr), pid > 0 {
             kill(pid, SIGUSR1)
         }
+        terminalVC.setFlipSleeping(false)
     }
 
     /// Activates the window on mouse click WITHOUT resetting DOM focus/caret/selection inside the prompt or reply.

@@ -91,13 +91,13 @@ final class BatteryMonitor {
         emitSnapshot()
 
         pollTimer?.invalidate()
-        pollTimer = Timer.scheduledTimer(withTimeInterval: 45.0, repeats: true) { [weak self] _ in
+        pollTimer = Timer.scheduledTimer(withTimeInterval: 60.0, repeats: true) { [weak self] _ in
             guard let self = self, !self.isPaused else { return }
             self.refreshBluetoothAsync(force: false)
             self.refreshIOSDevicesAsync(force: false)
             self.emitSnapshot()
         }
-        pollTimer?.tolerance = 10.0
+        pollTimer?.tolerance = 15.0
     }
 
     func pause() {
@@ -110,13 +110,13 @@ final class BatteryMonitor {
         guard isPaused else { return }
         isPaused = false
         pollTimer?.invalidate()
-        pollTimer = Timer.scheduledTimer(withTimeInterval: 45.0, repeats: true) { [weak self] _ in
+        pollTimer = Timer.scheduledTimer(withTimeInterval: 60.0, repeats: true) { [weak self] _ in
             guard let self = self, !self.isPaused else { return }
             self.refreshBluetoothAsync(force: false)
             self.refreshIOSDevicesAsync(force: false)
             self.emitSnapshot()
         }
-        pollTimer?.tolerance = 10.0
+        pollTimer?.tolerance = 15.0
         refreshBluetoothAsync(force: false)
         emitSnapshot()
     }
@@ -143,7 +143,9 @@ final class BatteryMonitor {
             guard let context = context else { return }
             let monitor = Unmanaged<BatteryMonitor>.fromOpaque(context).takeUnretainedValue()
             DispatchQueue.main.async {
-                monitor.refreshBluetoothAsync(force: true)
+                guard !monitor.isPaused else { return }
+                // Do NOT force-spawn system_profiler SPBluetoothDataType on every battery wattage tick!
+                monitor.refreshBluetoothAsync(force: false)
                 monitor.emitSnapshot()
             }
         }, ctx)?.takeRetainedValue() {

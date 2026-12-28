@@ -304,6 +304,79 @@
     .footer-right {
       color: var(--muted);
     }
+
+    /* Compact 172px bottom-right vertical strip layout */
+    @media (max-width: 240px) {
+      .frame {
+        padding: 13px 12px 10px 12px;
+      }
+      .header {
+        margin-bottom: 11px;
+      }
+      .header-left {
+        gap: 6px;
+      }
+      .header-title {
+        font-size: 10.5px;
+        letter-spacing: 0.08em;
+      }
+      .header-tag {
+        font-size: 9px;
+      }
+      .circle-btn {
+        width: 24px;
+        height: 24px;
+      }
+      .circle-btn svg {
+        width: 12px;
+        height: 12px;
+      }
+      .devices {
+        gap: 11px;
+      }
+      .device-card {
+        gap: 8px;
+        padding: 3px 4px;
+        margin: -3px -4px;
+      }
+      .ring-wrap, .ring-svg {
+        width: 28px;
+        height: 28px;
+      }
+      .ring-icon svg {
+        width: 12px;
+        height: 12px;
+      }
+      .device-name {
+        font-size: 11.5px;
+        line-height: 1.2;
+      }
+      .device-meta {
+        font-size: 9.5px;
+        gap: 4px;
+        line-height: 1.2;
+      }
+      .sub-pill {
+        font-size: 9px;
+      }
+      .pct-value {
+        font-size: 13.5px;
+        gap: 1px;
+      }
+      .pct-sign {
+        font-size: 9.5px;
+      }
+      .bolt svg {
+        width: 9px;
+        height: 9px;
+      }
+      .footer {
+        margin-top: 10px;
+        padding-top: 8px;
+        font-size: 9px;
+        letter-spacing: 0.01em;
+      }
+    }
   </style>
 </head>
 <body>
@@ -316,7 +389,6 @@
     <div class="header">
       <div class="header-left">
         <span class="header-title">BATTERIES</span>
-        <span class="header-tag" id="power-tag"></span>
       </div>
       <button class="circle-btn" id="refresh-btn" title="Refresh batteries">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -503,22 +575,19 @@
           }
 
           const stats = snap.macStats || {};
-          const tagEl = document.getElementById('power-tag');
-          const isAC = stats.powerSource === 'AC Power';
-          tagEl.textContent = isAC ? 'AC' : 'BATT';
-          tagEl.className = isAC ? 'header-tag ac' : 'header-tag';
 
+          const isNarrow = window.innerWidth <= 240;
           const leftParts = [];
-          if (stats.healthPercent != null) leftParts.push('Health ' + stats.healthPercent + '%');
-          if (stats.cycleCount != null) leftParts.push(stats.cycleCount + ' cyc');
+          if (stats.healthPercent != null) leftParts.push((isNarrow ? '' : 'Health ') + stats.healthPercent + '%');
+          if (stats.cycleCount != null) leftParts.push(stats.cycleCount + (isNarrow ? 'c' : ' cyc'));
           document.getElementById('footer-health').textContent = leftParts.join(' · ') || 'Mac';
 
           const rightParts = [];
           if (stats.watts != null) {
             const sign = stats.watts > 0 ? '+' : '';
-            rightParts.push(sign + stats.watts.toFixed(1) + 'W');
+            rightParts.push(sign + stats.watts.toFixed(isNarrow ? 0 : 1) + 'W');
           }
-          if (stats.temperatureC != null) {
+          if (!isNarrow && stats.temperatureC != null) {
             rightParts.push(stats.temperatureC.toFixed(0) + '°C');
           }
           document.getElementById('footer-draw').textContent = rightParts.join(' · ') || '—';

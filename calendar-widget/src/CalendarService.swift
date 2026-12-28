@@ -980,7 +980,7 @@ final class CalendarService {
         let dst = tz.isDaylightSavingTime(for: date)
         // Friendly standard abbreviations for zones where macOS returns "GMT+9" etc.
         let overrides: [String: (std: String, dst: String)] = [
-            "Asia/London": ("JST", "JST"),
+            "Asia/Tokyo": ("JST", "JST"),
             "Asia/Seoul": ("KST", "KST"),
             "Asia/Manila": ("PHT", "PHT"),
             "Asia/Shanghai": ("CST", "CST"),

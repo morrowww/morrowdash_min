@@ -26,6 +26,10 @@
 ## Widget Showcase
 
 <p align="center">
+  <img src="assets/morrowdash-min-music.png" alt="YouTube Music + Rolling Notepad Widget" width="690" />
+</p>
+
+<p align="center">
   <img src="assets/morrowdash-min-calendar.png" alt="Minimal Proton Calendar Widget" width="270" />
   &nbsp;&nbsp;
   <img src="assets/morrowdash-min-battery.png" alt="Minimal Batteries Widget" width="270" />
@@ -39,19 +43,21 @@
    - **Top CLI-style prompt bar** directly beneath the ASCII portrait (`Enter` = newline, `Shift+Enter` = send; full click/select/undo editing; expands over chat while typing long prompts).
    - **Live Route Blueprint** beside the ASCII portrait + **maximum-verbosity live thinking trace** underneath your question while working (automatically collapses cleanly once the reply lands).
    - **Cyberpunk glitch-morph (`⌥ Q`)**: Synchronized 60fps GPU scanline glitch + ASCII character morph between **Antigravity** and **Gemini**.
-   - **3-mode portrait click cycle**: **`RUNNING`** (10 FPS) → **`WALKING`** (eco) → **`STILL`** (0% CPU) + 15-minute idle auto-freeze.
-   - **Battery-optimized**: Throttled idle sync, zero-parse fast-path when unchanged, 60Hz PTY batching, and automatic display-sleep pause.
-2. **Minimal Calendar Widget (`calendar-widget/`)** — Read-only Proton Calendar ICS agenda showing **only dates with events** across a 45-day horizon:
-   - Multi-day / all-day stays rendered as tinted pills; timed events with crisp dots.
+   - **3-mode portrait click cycle**: **`RUNNING`** → **`WALKING`** → **`STILL`** (0-wakeup `select()` pipe) + 15-minute idle auto-freeze + full zero-CPU sleep when flipped via `⌥ W`.
+2. **YouTube Music + Rolling Notepad (`youtube-music-widget/`)** — Wide `690 × 451 px` desktop music deck sitting above Calendar & Weather ([module README](youtube-music-widget/README.md)):
+   - **Sign-in activation**: Ships completely logged out — click **`Sign in`** inside the widget to connect your own YouTube Music account and sync your live 2-row **`Listen again`** carousel and **`Quick picks`**.
+   - **Full Songs + Videos search & auto-expanding `Up Next` radio**: Always-open top-left search bar; **Up Next** stays hidden while idle so `Listen again` spans the full width, and appears automatically once a track plays.
+   - **Audio-only enforcement & fast switching**: Hides `<video>` from GPU compositing, prefers YouTube Music's native Song mode, clamps video-only uploads to `144p` (keeping full-quality Opus/AAC audio), and switches tracks in ~0.6 s via `#movie_player.loadVideoById()`.
+   - **Rolling Notepad (`⌥ A`)**: Smooth 3D-flip back face where pressing **`Enter`** rolls notes down with timestamps to reveal fresh space at the top (auto-saved locally at `~/.config/agy-assistant/rolling_notes.json`, `chmod 600`); music keeps playing uninterrupted.
+   - **Smart `⌥ W` sleep**: Keeps music playing if active when flipped hidden; unloads completely to `0%` CPU if idle or paused.
+3. **Minimal Calendar Widget (`calendar-widget/`)** — Condensed 7-day read-only Proton Calendar ICS agenda (`340 × 430 px`) showing **only dates with events** with crisp day dividers:
+   - Multi-day / all-day stays rendered as tinted pills; single-line timed events with dots and timestamps.
    - **Automatic travel timezone shifting**: Adjusts automatically to your Mac's current timezone and shows an amber original-timezone note *only* when an event's Proton timezone differs from your laptop's timezone.
-   - **Click any event** → centered detail popup with full schedule, notes, and **`Open in Google Maps ↗`** (drops a direct location pin).
+   - **Click any event** → centered detail popup with full schedule, notes, and **`Open in Google Maps ↗`** (diacritic-normalized `?q=` search opening real place cards + red pins in Firefox).
    - **Privacy-first**: Your Proton `.ics` link is stored locally in `~/.config/calendar-widget/feeds.json` (`chmod 600`) and is **never** stored in the repository.
-3. **Minimal Batteries Widget (`battery-widget/`)** — Borderless pitch-dark battery monitor (`MacBook`, `AirPods Pro` L/R/Case, `iPhone`) with thin circular rings, big clean percentages, drag-to-reorder, instant IOKit hardware notifications, and a quiet 1-line health/draw footer.
-4. **Minimal Weather Widget (`weather-widget/`)** — Clean `40px` current temp, clickable city search (Open-Meteo geocoding, zero GPS), borderless 7-day Morning / Afternoon / Evening forecast with whole-row snap scrolling, and a quiet 1-line summary (`Feels · Wind · Humid · daily max UV`).
-5. **Matrix Dock (`matrix-dock/`)** — Pitch-dark bottom panel featuring:
-   - **Spotlight-style launcher**: Searches all apps, Desktop/Documents/Downloads/iCloud files (`mdfind`), System Settings panes, and instant math calculations (`↑`/`↓`/`Enter`/`Esc`).
-   - **Live red notification badges** (`AXStatusLabel` + `lsappinfo` fallback) for WhatsApp, Messages, Mail, etc.
-   - **Zero-subprocess CoreAudio volume**, minute-accurate clock redraws, and display-sleep timer pause (`~0.1%` idle CPU).
+4. **Minimal Batteries Widget (`battery-widget/`)** — Compact bottom-right vertical strip (`172 px`) monitoring `MacBook`, `AirPods Pro` L/R/Case, and `iPhone` with thin circular rings, drag-to-reorder, throttled IOKit/Bluetooth polling, and full `⌥ W` deep sleep.
+5. **Minimal Weather Widget (`weather-widget/`)** — Tight `340 × 430 px` 7-day Morning / Afternoon / Evening forecast with clickable city search (Open-Meteo, zero GPS), daily max UV, and full `⌥ W` deep sleep.
+6. **Matrix Dock (`matrix-dock/`)** — Pitch-dark bottom panel featuring Spotlight search (apps, `mdfind` files, System Settings, calculator), live red notification badges (`AXStatusLabel` + throttled `lsappinfo`), zero-subprocess CoreAudio volume, hidden-app rules, and a single coalesced `4.0 s` timer.
 
 ---
 
@@ -59,9 +65,10 @@
 
 | Shortcut | Action |
 | :--- | :--- |
-| **`⌥ W`** | VSync-locked 3D **domino-wave flip** hiding/revealing all 4 desktop widgets to reveal an empty desktop *(Matrix Dock stays)* |
+| **`⌥ W`** | VSync-locked 3D **domino-wave flip** putting all 5 desktop widgets into deep `0%` CPU sleep *(music keeps playing if active; Matrix Dock stays)* |
+| **`⌥ A`** | 3D-flip the YouTube Music widget to reveal the **Rolling Notepad** (and back — music keeps playing uninterrupted) |
 | **`⌥ Q`** | **Glitch-morph** between Antigravity and Gemini CLI |
-| **`⌥ E`** | Toggle **Calm Monochrome Mode** (low-brightness black & white across all 4 widgets) |
+| **`⌥ E`** | Toggle **Calm Monochrome Mode** (low-brightness black & white across all 5 widgets) |
 | **`⌥ Space`** | Float Antigravity Widget on top / pin back to desktop |
 | **`Shift + Enter`** | Send prompt (`Enter` inserts a new line) |
 

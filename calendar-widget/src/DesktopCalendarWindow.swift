@@ -86,20 +86,15 @@ final class DesktopCalendarWindow: NSWindow {
             return NSRect(x: clampedX, y: clampedY, width: w, height: h)
         }
 
-        // Dock as a full-height column immediately to the right of AntigravityWidget (exact 10px gap),
-        // matching AntigravityWidget's top and bottom edges.
+        // Option A layout: dock in the bottom half of Column 2 (10px right of AntigravityWidget),
+        // matching WeatherWidget's exact 430px height and bottom edge so YT Music spans 690px wide above both!
+        let compactHeight: CGFloat = 430
         if let agy = agyFrame {
             let x = agy.maxX + horizontalGapFromBattery
-            let desiredW = min(max(settings.width, 280), max(280, visible.maxX - x - 14))
-            let topY = agy.maxY
-            let h = max(320, topY - minBottom)
-            return NSRect(x: x, y: minBottom, width: desiredW, height: h)
+            let desiredW = min(max(settings.width, 280), 340)
+            return NSRect(x: x, y: minBottom, width: desiredW, height: compactHeight)
         }
 
-        let fallbackX: CGFloat = 624
-        let fallbackW: CGFloat = 340
-        let fallbackTopY = visible.maxY - 7
-        let fallbackH = max(320, fallbackTopY - minBottom)
-        return NSRect(x: fallbackX, y: minBottom, width: fallbackW, height: fallbackH)
+        return NSRect(x: 624, y: minBottom, width: 340, height: compactHeight)
     }
 }

@@ -9,6 +9,7 @@ import os
 import platform
 import random
 import re
+import select
 import shutil
 import signal
 import subprocess
@@ -75,19 +76,42 @@ ANIM_STATE_PATH = os.path.join(CONFIG_DIR, "anim_state")
 LAST_ACTIVITY_PATH = os.path.join(CONFIG_DIR, "last_activity")
 ANIM_PID_PATH = os.path.join(CONFIG_DIR, "anim.pid")
 LIVE_STATUS_PATH = os.path.join(CONFIG_DIR, "live_status.json")
+FLIP_SLEEP_PATH = os.path.join(CONFIG_DIR, "flip_sleep")
 IDLE_FREEZE_SECONDS = 15 * 60  # 15 minutes of inactivity auto-freezes portrait
 running = True
 wake_requested = False
+
+# Non-blocking self-pipe for true 0-wakeup interruptible sleep via select()
+_WAKE_R, _WAKE_W = os.pipe()
+os.set_blocking(_WAKE_R, False)
+os.set_blocking(_WAKE_W, False)
+
+
+def _signal_pipe():
+    try:
+        os.write(_WAKE_W, b"1")
+    except OSError:
+        pass
 
 
 def _stop(_sig, _frame):
     global running
     running = False
+    _signal_pipe()
 
 
 def _wake(_sig, _frame):
     global wake_requested
     wake_requested = True
+    _signal_pipe()
+
+
+def is_flip_sleeping():
+    try:
+        with open(FLIP_SLEEP_PATH, "r", encoding="utf-8") as f:
+            return f.read().strip() == "1"
+    except Exception:
+        return False
 
 
 def read_anim_state():
@@ -687,14 +711,20 @@ def is_display_asleep_mac():
 
 
 def sleep_interruptible(seconds):
-    """Sleep in small chunks that exit immediately when SIGUSR1 or SIGTERM arrives."""
+    """True zero-wakeup sleep via select() that exits in <0.1ms on SIGUSR1/SIGTERM."""
     global wake_requested
-    deadline = time.monotonic() + seconds
-    while running and not wake_requested:
-        rem = deadline - time.monotonic()
-        if rem <= 0:
-            break
-        time.sleep(min(0.15, rem))
+    if not running or wake_requested or seconds <= 0:
+        return
+    try:
+        r, _, _ = select.select([_WAKE_R], [], [], seconds)
+        if r:
+            try:
+                while os.read(_WAKE_R, 1024):
+                    pass
+            except BlockingIOError:
+                pass
+    except Exception:
+        pass
 
 
 def main():
@@ -742,14 +772,19 @@ def main():
             wake_requested = False
             now = time.monotonic()
 
-            # Check power state & display sleep every 30s (skip during glitch transition so zero subprocess stalls occur)
-            if transition is None and now - last_power_check >= 30.0:
+            # True zero-CPU deep sleep while desktop widgets are flipped hidden (Option+W)
+            if is_flip_sleeping():
+                sleep_interruptible(3600.0)
+                continue
+
+            # Check power state & display sleep every 45s (skip during glitch transition so zero subprocess stalls occur)
+            if transition is None and now - last_power_check >= 45.0:
                 on_battery = is_on_battery_mac()
                 display_asleep = is_display_asleep_mac()
                 last_power_check = now
 
             if display_asleep:
-                sleep_interruptible(2.0)
+                sleep_interruptible(15.0)
                 continue
 
             # Determine animation state + 15-minute inactivity auto-freeze
@@ -869,19 +904,18 @@ def main():
                 tick += 1
                 time.sleep(0.065)
             elif is_still:
-                # Zero-CPU idle wait; wakes immediately on SIGUSR1 (click portrait, typing, or live thinking update!)
-                # While busy, tick spinner gently even in STILL portrait mode so thinking stays visibly alive.
+                # True 0-CPU idle wait; wakes instantly on SIGUSR1 (click portrait, typing, Option+Q, or live thinking update!)
                 if live_status.get("busy"):
                     tick += 1
-                    sleep_interruptible(0.25)
+                    sleep_interruptible(0.35)
                 else:
-                    sleep_interruptible(2.0)
+                    sleep_interruptible(15.0)
             elif is_fast:
                 tick += 1
-                sleep_interruptible(0.1)
+                sleep_interruptible(0.12)
             else:
                 tick += 1
-                sleep_interruptible(0.55 if on_battery else 0.28)
+                sleep_interruptible(0.65 if on_battery else 0.38)
     finally:
         sys.stdout.write(RESET + SHOW_CURSOR + ALT_OFF)
         sys.stdout.flush()

@@ -156,6 +156,11 @@ final class CalendarViewController: NSViewController, WKScriptMessageHandler, WK
         webView.evaluateJavaScript("window.__setCalmMode && window.__setCalmMode(\(enabled ? "true" : "false"))", completionHandler: nil)
     }
 
+    func setSleeping(_ sleeping: Bool) {
+        guard webReady else { return }
+        webView.evaluateJavaScript("window.__setSleeping && window.__setSleeping(\(sleeping ? "true" : "false"))", completionHandler: nil)
+    }
+
     func update(snapshot: CalendarSnapshot) {
         pendingSnapshot = snapshot
         guard webReady else { return }
@@ -218,28 +223,59 @@ final class CalendarViewController: NSViewController, WKScriptMessageHandler, WK
             if let id = body["id"] as? String {
                 onToggleFeed?(id)
             }
+        case "openMaps":
+            if let loc = (body["location"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !loc.isEmpty {
+                openLocationInFirefoxGoogleMaps(loc)
+            }
         case "openUrl":
             if let urlStr = body["url"] as? String, let url = URL(string: urlStr) {
                 let browser = (body["browser"] as? String)?.lowercased() ?? ""
-                if browser == "firefox" {
-                    let candidates = [
-                        "/Applications/Firefox.app",
-                        "\(NSHomeDirectory())/Applications/Firefox.app",
-                        "/Applications/Firefox Developer Edition.app",
-                        "/Applications/Firefox Nightly.app"
-                    ]
-                    if let appPath = candidates.first(where: { FileManager.default.fileExists(atPath: $0) }) {
-                        let appURL = URL(fileURLWithPath: appPath)
-                        let cfg = NSWorkspace.OpenConfiguration()
-                        cfg.activates = true
-                        NSWorkspace.shared.open([url], withApplicationAt: appURL, configuration: cfg, completionHandler: nil)
-                        return
-                    }
-                }
-                NSWorkspace.shared.open(url)
+                openURL(url, preferFirefox: browser == "firefox")
             }
         default:
             break
         }
+    }
+
+    private func openLocationInFirefoxGoogleMaps(_ location: String) {
+        // If the event location is already a direct URL (e.g., maps.app.goo.gl), open it directly
+        if location.lowercased().hasPrefix("http://") || location.lowercased().hasPrefix("https://"),
+           let direct = URL(string: location) {
+            openURL(direct, preferFirefox: true)
+            return
+        }
+
+        // Fold diacritics (e.g., Café -> Cafe) and use Google Maps ?q=
+        // so both international street addresses and named venues resolve to their real place card + red pin.
+        let cleaned = location
+            .replacingOccurrences(of: "\u{00A0}", with: " ")
+            .replacingOccurrences(of: "\n", with: ", ")
+            .folding(options: .diacriticInsensitive, locale: Locale(identifier: "en_US_POSIX"))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+
+        var comps = URLComponents(string: "https://www.google.com/maps")!
+        comps.queryItems = [URLQueryItem(name: "q", value: cleaned)]
+        if let url = comps.url {
+            openURL(url, preferFirefox: true)
+        }
+    }
+
+    private func openURL(_ url: URL, preferFirefox: Bool) {
+        if preferFirefox {
+            let candidates = [
+                "/Applications/Firefox.app",
+                "\(NSHomeDirectory())/Applications/Firefox.app",
+                "/Applications/Firefox Developer Edition.app",
+                "/Applications/Firefox Nightly.app"
+            ]
+            if let appPath = candidates.first(where: { FileManager.default.fileExists(atPath: $0) }) {
+                let appURL = URL(fileURLWithPath: appPath)
+                let cfg = NSWorkspace.OpenConfiguration()
+                cfg.activates = true
+                NSWorkspace.shared.open([url], withApplicationAt: appURL, configuration: cfg, completionHandler: nil)
+                return
+            }
+        }
+        NSWorkspace.shared.open(url)
     }
 }

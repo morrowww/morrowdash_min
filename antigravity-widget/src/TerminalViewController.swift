@@ -175,6 +175,7 @@ final class TerminalViewController: NSViewController, WKScriptMessageHandler, WK
     private var _lastUserInputTime: Date = .distantPast
     private var _lastKnownBusy = false
     private var _isScreenAsleep = false
+    private var _isFlipSleeping = false
     private var _lastCapturedRaw = ""
     private var _lastSyncMode = ""
     private var _lastTranscriptMeta = ""
@@ -264,6 +265,20 @@ final class TerminalViewController: NSViewController, WKScriptMessageHandler, WK
         scheduleChatSync(urgent: true)
     }
 
+    func setFlipSleeping(_ sleeping: Bool) {
+        stateLock.withLock {
+            _isFlipSleeping = sleeping
+            if sleeping {
+                _chatSettleWork?.cancel()
+                _chatSettleWork = nil
+                _chatSyncScheduled = false
+            }
+        }
+        if !sleeping {
+            scheduleChatSync(urgent: true)
+        }
+    }
+
     private func setupWebView() {
         let contentController = WKUserContentController()
         contentController.add(self, name: "pty")
@@ -325,6 +340,8 @@ final class TerminalViewController: NSViewController, WKScriptMessageHandler, WK
     private func setupPTYCallbacks() {
         pty.onOutput = { [weak self] data in
             guard let self = self else { return }
+            let sleeping: Bool = self.stateLock.withLock { self._isFlipSleeping || self._isScreenAsleep }
+            if sleeping { return }
             let b64 = data.base64EncodedString()
             self.webView.evaluateJavaScript("window.__ptyOutput('\(b64)')", completionHandler: nil)
             self.scheduleChatSync()
@@ -594,7 +611,7 @@ final class TerminalViewController: NSViewController, WKScriptMessageHandler, WK
 
     private func scheduleChatSync(urgent: Bool = false) {
         let delayMs: Int? = stateLock.withLock {
-            if _isScreenAsleep { return nil }
+            if _isScreenAsleep || _isFlipSleeping { return nil }
             if _chatSyncScheduled { return nil }
             let now = Date()
             let active = urgent || _lastKnownBusy || now.timeIntervalSince(_lastUserInputTime) < 12.0
@@ -615,7 +632,7 @@ final class TerminalViewController: NSViewController, WKScriptMessageHandler, WK
             let asleep: Bool = self.stateLock.withLock {
                 self._chatSyncScheduled = false
                 self._lastChatSyncTime = Date()
-                return self._isScreenAsleep
+                return self._isScreenAsleep || self._isFlipSleeping
             }
             if asleep { return }
             self.syncChatAndThinkingNow()

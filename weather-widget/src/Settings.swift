@@ -39,9 +39,9 @@ struct WeatherLocation: Codable, Equatable {
 
     static let defaultNewYork = WeatherLocation(
         name: "New York",
-        admin1: "NY",
+        admin1: "New York",
         countryCode: "US",
-        latitude: 40.71278,
+        latitude: 40.71427,
         longitude: -74.00597,
         timezone: "America/New_York"
     )
@@ -128,17 +128,16 @@ final class WeatherWidgetSettings {
         set { defaults.set(newValue.rawValue, forKey: Keys.opacityPreset) }
     }
 
-    /// Reads BatteryWidget's live window frame in AppKit (bottom-left) coordinates.
-    static func liveBatteryWidgetFrame() -> NSRect? {
+    /// Reads CalendarWidget's live window frame in AppKit (bottom-left) coordinates so Weather docks flush to its right.
+    static func liveCalendarWidgetFrame() -> NSRect? {
         guard let screen = NSScreen.screens.first ?? NSScreen.main else { return nil }
         let fullH = screen.frame.height
         guard let list = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] else {
             return nil
         }
-        var best: NSRect?
         for w in list {
             guard let owner = w[kCGWindowOwnerName as String] as? String,
-                  owner.contains("Battery"),
+                  owner.contains("Calendar"),
                   let layer = w[kCGWindowLayer as String] as? Int,
                   layer < 0,
                   let b = w[kCGWindowBounds as String] as? [String: Any],
@@ -146,12 +145,11 @@ final class WeatherWidgetSettings {
                   let y = b["Y"] as? Double,
                   let bw = b["Width"] as? Double,
                   let bh = b["Height"] as? Double,
-                  bw >= 200, bh >= 150 else { continue }
+                  bw >= 240, bh >= 260 else { continue }
             let appKitY = fullH - CGFloat(y) - CGFloat(bh)
-            best = NSRect(x: CGFloat(x), y: appKitY, width: CGFloat(bw), height: CGFloat(bh))
-            break
+            return NSRect(x: CGFloat(x), y: appKitY, width: CGFloat(bw), height: CGFloat(bh))
         }
-        return best
+        return nil
     }
 
     /// Reads AntigravityWidget's live bottom edge in AppKit coordinates for pixel-exact alignment.

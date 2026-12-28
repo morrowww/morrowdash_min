@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var refreshTimer: Timer?
     private var dockSyncTimer: Timer?
     private var lastSnapshot: CalendarSnapshot?
+    private var lastFetchAt: Date = .distantPast
     private var isFlippedHidden = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -104,12 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.orderFrontRegardless()
         fetchNow()
 
-        // Refresh Proton ICS feeds every 15 minutes (coalesced)
-        refreshTimer = Timer.scheduledTimer(withTimeInterval: 900, repeats: true) { [weak self] _ in
-            self?.fetchNow()
-        }
-        refreshTimer?.tolerance = 60
-
+        startRefreshTimer()
         startDockSyncTimer()
 
         let wsnc = NSWorkspace.shared.notificationCenter
@@ -163,31 +159,56 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = mainMenu
     }
 
+    private func startRefreshTimer() {
+        refreshTimer?.invalidate()
+        guard !isFlippedHidden else { return }
+        refreshTimer = Timer.scheduledTimer(withTimeInterval: 900, repeats: true) { [weak self] _ in
+            guard let self = self, !self.isFlippedHidden else { return }
+            self.fetchNow()
+        }
+        refreshTimer?.tolerance = 90
+    }
+
     private func startDockSyncTimer() {
         dockSyncTimer?.invalidate()
-        dockSyncTimer = Timer.scheduledTimer(withTimeInterval: 6.0, repeats: true) { [weak self] _ in
+        guard !isFlippedHidden else { return }
+        dockSyncTimer = Timer.scheduledTimer(withTimeInterval: 30.0, repeats: true) { [weak self] _ in
             guard let self = self, !self.isFlippedHidden, !CalendarWidgetSettings.shared.useCustomFrame else { return }
             self.window.updateDockedFrame(animated: true)
         }
-        dockSyncTimer?.tolerance = 1.5
+        dockSyncTimer?.tolerance = 10.0
     }
 
-    @objc private func handleScreenSleep() {
+    private func pauseAllTimers() {
+        refreshTimer?.invalidate()
+        refreshTimer = nil
         dockSyncTimer?.invalidate()
         dockSyncTimer = nil
     }
 
+    @objc private func handleScreenSleep() {
+        pauseAllTimers()
+        viewController.setSleeping(true)
+    }
+
     @objc private func handleScreenWake() {
+        guard !isFlippedHidden else { return }
+        viewController.setSleeping(false)
+        startRefreshTimer()
         startDockSyncTimer()
-        if !isFlippedHidden && !CalendarWidgetSettings.shared.useCustomFrame {
+        if !CalendarWidgetSettings.shared.useCustomFrame {
             window.updateDockedFrame(animated: false)
         }
-        fetchNow()
+        if Date().timeIntervalSince(lastFetchAt) >= 900 {
+            fetchNow()
+        }
     }
 
     @objc private func handleWake() {
+        guard !isFlippedHidden else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
-            self?.fetchNow()
+            guard let self = self, !self.isFlippedHidden else { return }
+            self.fetchNow()
         }
     }
 
@@ -202,13 +223,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let hide = parsed.hide
         isFlippedHidden = hide
         let preset = CalendarWidgetSettings.shared.opacityPreset
+        if hide {
+            pauseAllTimers()
+            viewController.setSleeping(true)
+        }
         flipAnimator.animate(
             window: window,
             hide: hide,
             baseTime: parsed.baseTime,
             delay: hide ? 0.06 : 0.10,
             duration: 0.36,
-            restAlpha: preset.alphaValue
+            restAlpha: preset.alphaValue,
+            onCompleted: { [weak self] isHiding in
+                guard let self = self, !isHiding else { return }
+                self.viewController.setSleeping(false)
+                self.startRefreshTimer()
+                self.startDockSyncTimer()
+                if Date().timeIntervalSince(self.lastFetchAt) >= 900 {
+                    self.fetchNow()
+                }
+            }
         )
     }
 
@@ -223,6 +257,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func fetchNow() {
+        lastFetchAt = Date()
         let feeds = CalendarWidgetSettings.shared.feeds
         calendarService.fetchAll(feeds: feeds) { [weak self] snap in
             self?.lastSnapshot = snap

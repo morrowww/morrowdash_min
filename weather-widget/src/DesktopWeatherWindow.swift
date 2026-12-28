@@ -86,18 +86,15 @@ final class DesktopWeatherWindow: NSWindow {
             return NSRect(x: clampedX, y: clampedY, width: w, height: h)
         }
 
-        // Dynamically fill all space below BatteryWidget (exact 10px gap) down to AntigravityWidget's bottom edge.
-        // Automatically shrinks as BatteryWidget grows when Bluetooth devices connect, and expands when they disconnect.
-        if let bat = WeatherWidgetSettings.liveBatteryWidgetFrame() {
-            let topY = bat.minY - verticalGapFromBattery
-            let h = max(210, topY - minBottom)
-            return NSRect(x: bat.minX, y: minBottom, width: bat.width, height: h)
+        // Dock cleanly at the bottom of Column 3 (10px right of CalendarWidget), tightly sized to fit all 7 forecast days
+        // with zero wasted vertical space so YouTube Music sits generously above it.
+        let tightHeight: CGFloat = 430
+        if let cal = WeatherWidgetSettings.liveCalendarWidgetFrame() {
+            let x = cal.maxX + 10
+            let w: CGFloat = 340
+            return NSRect(x: x, y: minBottom, width: w, height: tightHeight)
         }
 
-        let fallbackX: CGFloat = 974
-        let fallbackW: CGFloat = 340
-        let fallbackTopY = (visible.maxY - 14) - 340 - verticalGapFromBattery
-        let fallbackH = max(260, fallbackTopY - minBottom)
-        return NSRect(x: fallbackX, y: minBottom, width: fallbackW, height: fallbackH)
+        return NSRect(x: 974, y: minBottom, width: 340, height: tightHeight)
     }
 }
